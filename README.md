@@ -1,1 +1,15 @@
-# loa-part2-transfer
+# Bracelet to Sigil Scrolls
+
+A desktop-only Lost Ark Part 2 bracelet calculator. Open `index.html` in a desktop browser, choose the DPS or Support tab, add or remove bracelet lines, and select the roll quality where applicable. The layout requires a viewport at least 1150 pixels wide.
+
+Each tab has its own effect list and bracelet entries. The line editor displays the usefulness tier separately and uses the supplied in-game tooltip text for each effect. The calculator scores the best five lines and calculates the selected role's scroll count directly, clamped to 1–21. It uses the supplied tier points, roll multipliers, and scroll formula.
+
+Copy a bracelet screenshot and paste it into the page (Ctrl+V) to run OCR and automatically add recognized effects to both the DPS and Support tabs. On wide screens, the compact scroll count sits at the upper left and the screenshot preview is beside the bracelet lines for comparison. A new scan replaces prior OCR-added rows in both tabs while preserving manually entered lines. OCR infers Low, Mid, or High from the supplied exact values and ranges, including combat-stat and basic-stat ranges. Tooltip continuation text and separate ally-enhancement text paired with an effect are grouped so they are not counted as extra bracelet lines. All listed no-point effects, including Attack & Move Speed, score zero. The image is not uploaded; the OCR engine and English language data are downloaded from public CDNs on the first paste, so OCR requires an internet connection. Review the recognized text and matched effects because OCR and automatic matching may be imperfect.
+
+To use the character lookup locally, register the development client as a **public** OAuth client and add the exact redirect URI `http://localhost:8000/`. Serve the repository folder with `python -m http.server 8000`, then open `http://localhost:8000/` in your browser. Use the top navigation to log in, approve the `loadouts` scope, then enter the character name and region (`NA` or `CE`). Press the same navigation button to log out and revoke access.
+
+The GitHub Pages callback is `https://winjwinj.github.io/loa-part2-transfer/`, registered on the separate **production** OAuth client in `pagesOAuthConfig`. The Pages workflow publishes only `index.html` when changes reach `main`. The page uses no client secret, and the access token stays in the current browser tab's session storage.
+
+The page selects the `most_recent_raid` loadout's bracelet, preserves its ID, raw stat fields and reroll counts, decodes supported stat types, and imports recognized lines into both role tabs.
+
+Decoded main-stat and Vitality values are assigned to 10 equal bands over the supplied Ancient ranges, grouped as 3 Low / 4 Mid / 3 High bands for the calculator's roll selector. Combat-trait ranges and formula-encoded special grades use the supplied mappings. Unsupported effects stay visible in the extracted data but are omitted from a role's calculator rows when that role has no tier for them. The category weights, caps, leap points, and reroll odds are not part of the existing tier-based scroll formula. Characters must be in the account's linked, visible roster and have recorded loadouts.

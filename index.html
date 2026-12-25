@@ -1,0 +1,1235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131b">
+  <title>Bracelet → Sigil Scrolls | Lost Ark Part 2</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #11131b;
+      --panel: #1a1d28;
+      --panel-soft: #202432;
+      --border: #34394a;
+      --text: #f4f1e8;
+      --muted: #a4a8b8;
+      --gold: #e7bd72;
+      --gold-bright: #f6d99c;
+      --purple: #b6a0fa;
+      --green: #9bd6b0;
+      --red: #e99b9b;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 1150px;
+      min-height: 100vh;
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 50% -18%, #343044 0, transparent 48%),
+        var(--bg);
+    }
+
+    button, input, select { font: inherit; }
+    button, input, select:focus-visible { outline-color: var(--gold); }
+
+    .shell { width: min(1500px, calc(100% - 36px)); margin: 0 auto; padding: 52px 0 64px; }
+    .eyebrow { color: var(--gold); font-size: .73rem; font-weight: 800; letter-spacing: .19em; text-transform: uppercase; }
+    header { margin-bottom: 30px; text-align: center; }
+    h1 { margin: 10px 0 8px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 600; letter-spacing: -.035em; }
+    .intro { max-width: 640px; margin: auto; color: var(--muted); line-height: 1.65; }
+
+    .layout { display: grid; grid-template-columns: minmax(220px, .62fr) minmax(470px, 1.32fr) minmax(360px, 1.05fr); gap: 18px; align-items: start; }
+    .card { border: 1px solid var(--border); border-radius: 15px; background: linear-gradient(145deg, #1d202c, #171a24); box-shadow: 0 16px 40px #0002; }
+    .editor { grid-column: 2; grid-row: 1; padding: 23px; }
+    .card-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 17px; }
+    h2 { margin: 0; font-size: 1rem; letter-spacing: .015em; }
+    .subtle { color: var(--muted); font-size: .8rem; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab {
+      flex: 1; min-height: 41px; border: 1px solid var(--border); border-radius: 8px;
+      color: var(--muted); background: #141721; cursor: pointer; font-weight: 700;
+    }
+    .tab[aria-selected="true"] { border-color: #92733f; color: var(--gold-bright); background: #30291f; }
+    .line-list { display: grid; gap: 9px; }
+    .line-headings, .line-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) 106px 36px; gap: 8px; align-items: center; }
+    .line-headings { margin-bottom: 6px; color: var(--muted); font-size: .7rem; font-weight: 700; }
+    .tier-label { overflow: hidden; color: var(--gold-bright); font-size: .76rem; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+    .tier-label.no-points { color: var(--muted); }
+    select {
+      width: 100%;
+      min-height: 43px;
+      padding: 9px 33px 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      background-color: #141721;
+    }
+    select:hover { border-color: #5b6176; }
+    .remove {
+      width: 36px; height: 36px; border: 1px solid transparent; border-radius: 8px;
+      color: var(--muted); background: transparent; cursor: pointer; font-size: 1.15rem;
+    }
+    .remove:hover { color: var(--red); border-color: #593c46; background: #30212a; }
+    .actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 15px; }
+    .button {
+      min-height: 39px; padding: 8px 13px; border: 1px solid var(--border); border-radius: 8px;
+      color: var(--text); background: var(--panel-soft); cursor: pointer; font-weight: 650;
+    }
+    .button:hover { border-color: #77718d; background: #292d3b; }
+    .button:disabled { cursor: not-allowed; opacity: .55; }
+    .button-primary { border-color: #92733f; color: #20190d; background: var(--gold); }
+    .button-primary:hover { border-color: var(--gold-bright); background: var(--gold-bright); }
+
+    .site-nav { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--border); background: #11131bf2; backdrop-filter: blur(12px); }
+    .nav-inner { display: flex; width: min(1500px, calc(100% - 36px)); min-height: 62px; align-items: center; justify-content: space-between; gap: 20px; margin: auto; }
+    .nav-brand { color: var(--gold-bright); font-weight: 750; text-decoration: none; }
+    .character-card { margin-bottom: 18px; padding: 21px 23px; }
+    .character-form { display: grid; grid-template-columns: minmax(220px, 1fr) 120px auto; gap: 10px; align-items: end; }
+    .character-field { display: grid; gap: 6px; color: var(--muted); font-size: .78rem; font-weight: 700; }
+    .character-field input { width: 100%; min-height: 43px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: #141721; }
+    .character-field input:focus-visible { border-color: var(--gold); }
+    .character-status { margin: 12px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.5; }
+    .character-data { margin-top: 12px; }
+    .character-data pre { max-height: 360px; overflow: auto; margin: 0; color: var(--muted); font: .76rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .character-data .details-content { padding-top: 0; }
+
+    .ocr-card { grid-column: 3; grid-row: 1; padding: 21px 23px; }
+    .paste-target {
+      width: 100%; min-height: 44px; padding: 9px 12px; border: 1px dashed #686075; border-radius: 9px;
+      color: var(--gold-bright); background: #171923; cursor: text; font: inherit; font-size: .82rem;
+    }
+    .paste-target:hover, .paste-target:focus-visible { border-color: var(--gold); background: #211f29; }
+    .ocr-status { margin: 13px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.5; }
+    .ocr-preview { display: block; max-width: 100%; max-height: 290px; margin-top: 14px; border: 1px solid var(--border); border-radius: 9px; object-fit: contain; object-position: left top; }
+    .ocr-readout { margin-top: 12px; }
+    .ocr-readout summary { padding: 8px 0; }
+    .ocr-readout pre { max-height: 180px; overflow: auto; margin: 5px 0 0; color: var(--muted); font: .78rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; }
+    .ocr-unmatched { margin: 7px 0 0; padding-left: 20px; color: var(--red); font-size: .8rem; line-height: 1.5; }
+
+    .results { grid-column: 1; grid-row: 1; overflow: hidden; }
+    .result-top { display: flex; min-height: 145px; flex-direction: column; justify-content: center; padding: 16px 14px; text-align: center; background: radial-gradient(ellipse at 50% -30%, #604c36, transparent 80%); }
+    .result-label { color: var(--gold-bright); font-size: .72rem; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
+    .scroll-total { margin: 7px 0; color: var(--gold-bright); font-family: Georgia, "Times New Roman", serif; font-size: 3.2rem; font-weight: 700; line-height: 1; text-shadow: 0 0 24px #e7bd7233; }
+
+    details { margin-top: 18px; border: 1px solid var(--border); border-radius: 12px; background: #171a23; }
+    summary { padding: 14px 17px; color: var(--gold-bright); cursor: pointer; font-size: .88rem; font-weight: 700; }
+    .details-content { padding: 0 17px 17px; color: var(--muted); font-size: .8rem; line-height: 1.6; }
+    .details-content p { margin: 7px 0; }
+    .details-content strong { color: var(--text); }
+    .tier-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 18px; margin-top: 11px; }
+    footer { margin-top: 20px; color: #777d8e; text-align: center; font-size: .75rem; }
+
+  </style>
+</head>
+<body>
+  <nav class="site-nav" aria-label="Main navigation">
+    <div class="nav-inner">
+      <a class="nav-brand" href="#top">Bracelet to Scrolls</a>
+      <button class="button button-primary" id="auth-toggle" type="button">Log in to lostark.bible</button>
+    </div>
+  </nav>
+  <main class="shell" id="top">
+    <header>
+      <div class="eyebrow">Lost Ark · Part 2</div>
+      <h1>Bracelet to Scrolls</h1>
+      <p class="intro">Enter the lines on your bracelet to see how many Sigil Magick Infusion Scrolls it earns.</p>
+    </header>
+
+    <section class="card character-card" aria-labelledby="character-heading">
+      <div class="card-heading">
+        <div>
+          <h2 id="character-heading">Load a character's bracelet</h2>
+          <div class="subtle">After signing in from the top bar, enter a character name and region.</div>
+        </div>
+      </div>
+      <form class="character-form" id="character-form">
+        <label class="character-field" for="character-name">
+          Character name
+          <input id="character-name" name="character-name" type="text" autocomplete="off" maxlength="64" required>
+        </label>
+        <label class="character-field" for="character-region">
+          Region
+          <select id="character-region" name="character-region">
+            <option value="NA">NA</option>
+            <option value="CE">CE</option>
+          </select>
+        </label>
+        <button class="button" id="load-character" type="submit" disabled>Load loadout</button>
+      </form>
+      <p class="character-status" id="character-status" role="status">Sign in with the button in the top navigation. The app requests loadouts access; your character must be in your linked, visible roster.</p>
+      <details class="character-data" id="character-data" hidden>
+        <summary>Review extracted bracelet data</summary>
+        <div class="details-content">
+        <p>Raw stats and reroll counts are preserved; decoded fields include the category, mapped effect, and inferred roll quality.</p>
+          <pre id="character-json"></pre>
+        </div>
+      </details>
+    </section>
+
+    <div class="layout">
+      <section class="card editor" aria-labelledby="lines-title">
+        <div class="card-heading">
+          <div>
+            <h2 id="lines-title">Bracelet lines</h2>
+            <div class="subtle">Add your lines and select a roll for each, if applicable.</div>
+          </div>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Bracelet type">
+          <button class="tab" id="dps-tab" type="button" role="tab" aria-selected="true" aria-controls="dps-panel">DPS</button>
+          <button class="tab" id="support-tab" type="button" role="tab" aria-selected="false" aria-controls="support-panel" tabindex="-1">Support</button>
+        </div>
+        <div id="dps-panel" role="tabpanel" aria-labelledby="dps-tab">
+          <div class="line-headings" aria-hidden="true"><span>Tier</span><span>In-game tooltip</span><span>Roll</span><span></span></div>
+          <div class="line-list" id="dps-line-list"></div>
+        </div>
+        <div id="support-panel" role="tabpanel" aria-labelledby="support-tab" hidden>
+          <div class="line-headings" aria-hidden="true"><span>Tier</span><span>In-game tooltip</span><span>Roll</span><span></span></div>
+          <div class="line-list" id="support-line-list"></div>
+        </div>
+        <div class="actions">
+          <button class="button" id="add-line" type="button">＋ Add line</button>
+          <button class="button" id="clear-lines" type="button">Clear lines</button>
+        </div>
+      </section>
+
+      <section class="card ocr-card" aria-labelledby="ocr-heading">
+        <div class="card-heading">
+          <div>
+            <h2 id="ocr-heading">Scan a bracelet screenshot</h2>
+            <div class="subtle">Copy a screenshot, then paste it to recognize lines in both DPS and Support.</div>
+          </div>
+        </div>
+        <button class="paste-target" id="paste-target" type="button">Click here, then press Ctrl+V to paste a copied image</button>
+        <img class="ocr-preview" id="ocr-preview" alt="Selected bracelet screenshot" hidden>
+        <p class="ocr-status" id="ocr-status" role="status">You can also press Ctrl+V anywhere on this page. Matching lines are added to both tabs; manually entered lines are kept. OCR runs in your browser; the image is not uploaded. The OCR engine and English language data download from a CDN the first time you paste.</p>
+        <div id="ocr-match-status" class="ocr-status" hidden></div>
+        <ul class="ocr-unmatched" id="ocr-unmatched" hidden></ul>
+        <details class="ocr-readout" id="ocr-readout" hidden>
+          <summary>Review recognized text</summary>
+          <pre id="ocr-text"></pre>
+        </details>
+      </section>
+
+      <section class="card results" aria-live="polite" aria-labelledby="result-heading">
+        <div class="result-top">
+          <div class="result-label" id="result-heading">DPS scrolls</div>
+          <div class="scroll-total" id="scrolls">—</div>
+          <div class="subtle">Sigil Magick Infusion Scrolls</div>
+        </div>
+      </section>
+    </div>
+
+    <footer>Unofficial community calculator · Check in-game values before trading.</footer>
+  </main>
+
+  <template id="line-template">
+    <div class="line-row">
+      <span class="tier-label" aria-label="Usefulness tier">—</span>
+      <select class="effect" aria-label="In-game bracelet tooltip text">
+        <option value="">Select a bracelet line…</option>
+      </select>
+      <select class="roll" aria-label="Roll quality">
+        <option value="none">No roll / unknown</option>
+        <option value="high">High</option>
+        <option value="mid">Mid</option>
+        <option value="low">Low</option>
+      </select>
+      <button class="remove" type="button" aria-label="Remove line">×</button>
+    </div>
+  </template>
+
+  <script>
+    const braceletOptions = [
+      { effect: "Crit Rate increase + increased damage on critical hits", label: "Crit Rate + Crit Hit Damage", dpsTier: "Tier 1", supportTier: null, low: "Crit Rate +3.4%. Crit Hit Damage +1.5%.", mid: "Crit Rate +4.2%. Crit Hit Damage +1.5%.", high: "Crit Rate +5%. Crit Hit Damage +1.5%." },
+      { effect: "Crit Damage increase + increased damage on critical hits", label: "Crit Damage + Crit Hit Damage", dpsTier: "Tier 1", supportTier: null, low: "Crit Damage +6.8%. Crit Hit Damage +1.5%.", mid: "Crit Damage +8.4%. Crit Hit Damage +1.5%.", high: "Crit Damage +10%. Crit Hit Damage +1.5%." },
+      { effect: "Additional Damage increase + damage against Demons and Archdemons", label: "Additional Damage + Damage to Demons / Archdemons", dpsTier: "Tier 1", supportTier: null, low: "Additional Damage +2.5%. Bonus vs. Demon/Archdemon +2.5%.", mid: "Additional Damage +3%. Bonus vs. Demon/Archdemon +2.5%.", high: "Additional Damage +3.5%. Bonus vs. Demon/Archdemon +2.5%." },
+      { effect: "Longer cooldowns + increased Damage to Foes", label: "Skill Cooldown + Outgoing Damage", dpsTier: "Tier 1", supportTier: null, low: "Skill cooldown +2%. Outgoing Damage +4.5%.", mid: "Skill cooldown +2%. Outgoing Damage +5%.", high: "Skill cooldown +2%. Outgoing Damage +5.5%." },
+      { effect: "Damage to Foes increase + damage against staggered foes", label: "Outgoing Damage + Damage to Staggered Targets", dpsTier: "Tier 1", supportTier: null, low: "Outgoing Damage +2%. Outgoing Damage +4% to Staggered foes.", mid: "Outgoing Damage +2.5%. Outgoing Damage +4.5% to Staggered foes.", high: "Outgoing Damage +3%. Outgoing Damage +5% to Staggered foes." },
+      { effect: "Crit", label: "Crit (combat stat)", dpsTier: "Tier 2+", supportTier: null, low: "Crit +61–80", mid: "Crit +81–100", high: "Crit +101–120" },
+      { effect: "Specialization", label: "Specialization (combat stat)", dpsTier: "Tier 2+", supportTier: "Tier 2", low: "Specialization +61–80", mid: "Specialization +81–100", high: "Specialization +101–120" },
+      { effect: "Swiftness", label: "Swiftness (combat stat)", dpsTier: "Tier 2+", supportTier: "Tier 2", low: "Swiftness +61–80", mid: "Swiftness +81–100", high: "Swiftness +101–120" },
+      { effect: "Domination", label: "Domination (combat stat)", dpsTier: "No points", supportTier: "No points", low: "Domination +61–80", mid: "Domination +81–100", high: "Domination +101–120" },
+      { effect: "Endurance", label: "Endurance (combat stat)", dpsTier: "No points", supportTier: "No points", low: "Endurance +61–80", mid: "Endurance +81–100", high: "Endurance +101–120" },
+      { effect: "Expertise", label: "Expertise (combat stat)", dpsTier: "No points", supportTier: "No points", low: "Expertise +61–80", mid: "Expertise +81–100", high: "Expertise +101–120" },
+      { effect: "Damage to Foes increase for non-directional skills", label: "Non-Directional Skill Damage", dpsTier: "Tier 2", supportTier: null, low: "Non-directional Skill Damage +2.5%. Awakening Skills do not apply.", mid: "Non-directional Skill Damage +3%. Awakening Skills do not apply.", high: "Non-directional Skill Damage +3.5%. Awakening Skills do not apply." },
+      { effect: "Damage to Foes increase for Back Attack skills", label: "Back Attack Skill Damage", dpsTier: "Tier 2", supportTier: null, low: "Back Attack Damage +2.5%.", mid: "Back Attack Damage +3%.", high: "Back Attack Damage +3.5%." },
+      { effect: "Damage to Foes increase for Front Attack skills", label: "Front (Head) Attack Skill Damage", dpsTier: "Tier 2", supportTier: null, low: "Frontal Attack Damage +2.5%.", mid: "Frontal Attack Damage +3%.", high: "Frontal Attack Damage +3.5%." },
+      { effect: "Additional Damage increase", label: "Additional Damage", dpsTier: "Tier 2", supportTier: null, low: "Additional Damage +3.00%", mid: "Additional Damage +3.50%", high: "Additional Damage +4.00%" },
+      { effect: "Damage to Foes increase", label: "Outgoing Damage", dpsTier: "Tier 2", supportTier: null, low: "Outgoing Damage +2%.", mid: "Outgoing Damage +2.5%.", high: "Outgoing Damage +3%." },
+      { effect: "Crit Damage increase", label: "Crit Damage", dpsTier: "Tier 2", supportTier: null, low: "Crit Damage +6.80%", mid: "Crit Damage +8.40%", high: "Crit Damage +10.00%" },
+      { effect: "Crit Rate increase", label: "Crit Rate", dpsTier: "Tier 2", supportTier: null, low: "Crit Rate +3.40%", mid: "Crit Rate +4.20%", high: "Crit Rate +5.00%" },
+      { effect: "Weapon Power increase + additional Weapon Power while your HP is at least 50%", label: "Weapon Power + Weapon Power while HP ≥ 50%", dpsTier: "Tier 3+", supportTier: "Tier 3+", low: "Weapon Power +7,200. When your HP is 50% or higher, upon hit, Weapon Power +2,000 for 5s.", mid: "Weapon Power +8,100. When your HP is 50% or higher, upon hit, Weapon Power +2,200 for 5s.", high: "Weapon Power +9,000. When your HP is 50% or higher, upon hit, Weapon Power +2,400 for 5s." },
+      { effect: "Weapon Power increase + additional Weapon Power for 120s every 30s", label: "Weapon Power + extra Weapon Power every 30 sec", dpsTier: "Tier 3+", supportTier: "Tier 3+", low: "Weapon Power +6,900. Upon hit, Weapon Power +130 for 120s every 30s. (Max. 30 stacks)", mid: "Weapon Power +7,800. Upon hit, Weapon Power +140 for 120s every 30s. (Max. 30 stacks)", high: "Weapon Power +8,700. Upon hit, Weapon Power +150 for 120s every 30s. (Max. 30 stacks)" },
+      { effect: "Weapon Power increase", label: "Weapon Power", dpsTier: "Tier 3", supportTier: "Tier 3", low: "Weapon Power +7200", mid: "Weapon Power +8100", high: "Weapon Power +9000" },
+      { effect: "On hit, Weapon Power and Attack / Move Speed increase every second for 10s", label: "Weapon Power + Atk. & Move Speed", dpsTier: "Tier 3", supportTier: "Tier 3", low: "On hit, Weapon Power +1,160, Atk./Move Speed +1% for 10s. (Max. 6 stacks)", mid: "On hit, Weapon Power +1,320, Atk./Move Speed +1% for 10s. (Max. 6 stacks)", high: "On hit, Weapon Power +1,480, Atk./Move Speed +1% for 10s. (Max. 6 stacks)" },
+      { effect: "Target Defense reduction + Ally Attack Power Enhancement increase", label: "Target Defense ↓ + Ally Atk. Enhancement", dpsTier: "Tier 4", supportTier: "Tier 1", low: "On hit, target's Defense -1.8% for 8s. This effect is limited to a single application per party. Ally Atk. Power Enhancement +2%.", mid: "On hit, target's Defense -2.1% for 8s. This effect is limited to a single application per party. Ally Atk. Power Enhancement +2.5%.", high: "On hit, target's Defense -2.5% for 8s. This effect is limited to a single application per party. Ally Atk. Power Enhancement +3%." },
+      { effect: "Target Crit Resistance reduction + Ally Attack Power Enhancement increase", label: "Target Crit Resistance ↓ + Ally Atk. Enhancement", dpsTier: "Tier 4", supportTier: "Tier 1", low: "On hit, target's Crit Resistance -1.8% for 8s. This effect is limited to a single application per party. Ally Atk. Power Enhancement +2%.", mid: "On hit, target's Crit Resistance -2.1% for 8s. This effect is limited to a single application per party. Ally Atk. Power Enhancement +2.5%.", high: "On hit, target's Crit Resistance -2.5% for 8s. This effect is limited to a single application per party. Ally Atk. Power Enhancement +3%." },
+      { effect: "Target Crit Damage Resistance reduction + Ally Attack Power Enhancement increase", label: "Target Crit Dmg Resistance ↓ + Ally Atk. Enhancement", dpsTier: "Tier 4", supportTier: "Tier 1", low: "On hit, target's Crit Damage -3.6% for 8s. This effect is limited to a single application per party. Ally Atk. Power Enhancement +2%.", mid: "On hit, target's Crit Damage -4.2% for 8s. This effect is limited to a single application per party. Ally Atk. Power Enhancement +2.5%.", high: "On hit, target's Crit Damage -4.8% for 8s. This effect is limited to a single application per party. Ally Atk. Power Enhancement +3%." },
+      { effect: "A target protected by a party effect gains increased Damage to Foes for 5s + Ally Attack Power Enhancement increase", label: "Damage for shielded allies + Ally Atk. Enhancement", dpsTier: "Tier 4", supportTier: "Tier 1", low: "Targets that already have a party-wide protective effect (Shield, HP Regen, Incoming Damage Reduction) are granted Outgoing Damage +0.9% for 5s. This effect is limited to a single application per party and does not apply to protective effects with no duration. Ally Atk. Power Enhancement +2%.", mid: "Targets that already have a party-wide protective effect (Shield, HP Regen, Incoming Damage Reduction) are granted Outgoing Damage +1.1% for 5s. This effect is limited to a single application per party and does not apply to protective effects with no duration. Ally Atk. Power Enhancement +2.5%.", high: "Targets that already have a party-wide protective effect (Shield, HP Regen, Incoming Damage Reduction) are granted Outgoing Damage +1.3% for 5s. This effect is limited to a single application per party and does not apply to protective effects with no duration. Ally Atk. Power Enhancement +3%." },
+      { effect: "Ally Damage Enhancement increase", label: "Ally Damage Enhancement", dpsTier: null, supportTier: "Tier 2", low: "Ally Damage Enhancement Effect +6.00%", mid: "Ally Damage Enhancement Effect +7.50%", high: "Ally Damage Enhancement Effect +9.00%" },
+      { effect: "Ally Attack Power Enhancement increase", label: "Ally Attack Enhancement", dpsTier: null, supportTier: "Tier 2", low: "Ally Atk. Power Enhancement Effect +4.00%", mid: "Ally Atk. Power Enhancement Effect +5.00%", high: "Ally Atk. Power Enhancement Effect +6.00%" },
+      { effect: "Strength / Dexterity / Intelligence", label: "Strength / Dexterity / Intelligence", dpsTier: "Tier 5", supportTier: "Tier 4", low: "Strength / Dexterity / Intelligence +2,500–3,333", mid: "Strength / Dexterity / Intelligence +3,334–4,166", high: "Strength / Dexterity / Intelligence +4,167–5,000" },
+      { effect: "Vitality", label: "Vitality", dpsTier: "No points", supportTier: "No points", low: "Vitality +1,500–2,333", mid: "Vitality +2,334–3,166", high: "Vitality +3,167–4,000" },
+      { effect: "Attack & Move Speed", label: "Attack & Move Speed", dpsTier: "No points", supportTier: "No points", low: "Atk./Move Speed +4%.", mid: "Atk./Move Speed +5%.", high: "Atk./Move Speed +6%." },
+      { effect: "Party Member protection and recovery effect", label: "Party Member protection and recovery effect", dpsTier: "No points", supportTier: "No points", low: "Party Member protection and recovery effect +2.5%.", mid: "Party Member protection and recovery effect +3%.", high: "Party Member protection and recovery effect +3.5%." },
+      { effect: "Combat HP Recovery", label: "Combat HP Recovery", dpsTier: "No points", supportTier: "No points", low: "Combat HP Recovery +100", mid: "Combat HP Recovery +130", high: "Combat HP Recovery +160" },
+      { effect: "Combat Resource Natural Recovery", label: "Combat Resource Natural Recovery", dpsTier: "No points", supportTier: "No points", low: "Combat Resource Natural Recovery +8.00%", mid: "Combat Resource Natural Recovery +10.00%", high: "Combat Resource Natural Recovery +12.00%" },
+      { effect: "Mag. Defense", label: "Mag. Defense", dpsTier: "No points", supportTier: "No points", low: "Mag. Defense +5000", mid: "Mag. Defense +6000", high: "Mag. Defense +7000" },
+      { effect: "Max HP", label: "Max HP", dpsTier: "No points", supportTier: "No points", low: "Max HP +11200", mid: "Max HP +14000", high: "Max HP +16800" },
+      { effect: "Phy. Defense", label: "Phy. Defense", dpsTier: "No points", supportTier: "No points", low: "Phy. Defense +5000", mid: "Phy. Defense +6000", high: "Phy. Defense +7000" },
+      { effect: "Damage to Challenge or lower monsters", label: "Damage to Challenge or lower monsters", dpsTier: "No points", supportTier: "No points", low: "Damage to Challenge or lower monsters +4%.", mid: "Damage to Challenge or lower monsters +5%.", high: "Damage to Challenge or lower monsters +6%." },
+      { effect: "Incoming Damage from Challenge or lower monsters", label: "Incoming Damage from Challenge or lower monsters", dpsTier: "No points", supportTier: "No points", low: "Incoming Damage from Challenge or lower monsters -6%.", mid: "Incoming Damage from Challenge or lower monsters -8%.", high: "Incoming Damage from Challenge or lower monsters -10%." },
+      { effect: "On hit, Paralysis and Push Immunity", label: "On hit, Paralysis and Push Immunity", dpsTier: "No points", supportTier: "No points", low: "On hit, Paralysis and Push Immunity for 80s. (Cooldown: 80s) The effect is removed upon getting hit 1 time.", mid: "On hit, Paralysis and Push Immunity for 70s. (Cooldown: 70s) The effect is removed upon getting hit 1 time.", high: "On hit, Paralysis and Push Immunity for 60s. (Cooldown: 60s) The effect is removed upon getting hit 1 time." },
+      { effect: "Movement Skill/Stand Up cooldown", label: "Movement Skill/Stand Up cooldown", dpsTier: "No points", supportTier: "No points", low: "Movement Skill/Stand Up cooldown -8%.", mid: "Movement Skill/Stand Up cooldown -10%.", high: "Movement Skill/Stand Up cooldown -12%." }
+    ];
+    const roleEffects = {
+      dps: braceletOptions.filter((option) => option.dpsTier).map((option) => ({ ...option, tier: option.dpsTier })),
+      support: braceletOptions.filter((option) => option.supportTier).map((option) => ({ ...option, tier: option.supportTier }))
+    };
+    const tierPoints = { "Tier 1": 7, "Tier 2+": 6, "Tier 2": 5, "Tier 3+": 4, "Tier 3": 3, "Tier 4": 2, "Tier 5": 1, "No points": 0 };
+    const rollMultipliers = { none: 1, high: 1, mid: 0.85, low: 0.7 };
+    const type2Index = {
+      3: { category: "basic", family: "mainStat", stat: "str" },
+      4: { category: "basic", family: "mainStat", stat: "dex" },
+      5: { category: "basic", family: "mainStat", stat: "int" },
+      6: { category: "basic", family: "vitality" },
+      11: { category: "basic", family: "mainStat" },
+      15: { category: "trait", family: "crit" },
+      16: { category: "trait", family: "spec" },
+      17: { category: "trait", family: "domination" },
+      18: { category: "trait", family: "swiftness" },
+      19: { category: "trait", family: "endurance" },
+      20: { category: "trait", family: "expertise" },
+      27: { category: "special", familyId: 6 },
+      50: { category: "special", familyId: 24, centi: true },
+      74: { category: "special", familyId: 31, centi: true },
+      76: { category: "special", familyId: 32, centi: true },
+      149: { category: "special", familyId: 8, centi: true },
+      151: { category: "special", familyId: 33 }
+    };
+    const specialEffectsById = [
+      "Attack & Move Speed",
+      "Damage to Challenge or lower monsters",
+      "Incoming Damage from Challenge or lower monsters",
+      "Phy. Defense",
+      "Mag. Defense",
+      "Max HP",
+      "Combat HP Recovery",
+      "Combat Resource Natural Recovery",
+      "Movement Skill/Stand Up cooldown",
+      "On hit, Paralysis and Push Immunity",
+      "Crit Rate increase + increased damage on critical hits",
+      "Crit Damage increase + increased damage on critical hits",
+      "Damage to Foes increase + damage against staggered foes",
+      "Additional Damage increase + damage against Demons and Archdemons",
+      "Longer cooldowns + increased Damage to Foes",
+      "Target Defense reduction + Ally Attack Power Enhancement increase",
+      "Target Crit Resistance reduction + Ally Attack Power Enhancement increase",
+      "A target protected by a party effect gains increased Damage to Foes for 5s + Ally Attack Power Enhancement increase",
+      "Target Crit Damage Resistance reduction + Ally Attack Power Enhancement increase",
+      "On hit, Weapon Power and Attack / Move Speed increase every second for 10s",
+      "Weapon Power increase + additional Weapon Power while your HP is at least 50%",
+      "Weapon Power increase + additional Weapon Power for 120s every 30s",
+      "Damage to Foes increase",
+      "Additional Damage increase",
+      "Damage to Foes increase for Back Attack skills",
+      "Damage to Foes increase for Front Attack skills",
+      "Damage to Foes increase for non-directional skills",
+      "Party Member protection and recovery effect",
+      "Ally Attack Power Enhancement increase",
+      "Ally Damage Enhancement increase",
+      "Crit Rate increase",
+      "Crit Damage increase",
+      "Weapon Power increase"
+    ];
+    const template = document.getElementById("line-template");
+    let currentRole = "dps";
+    let ocrWorker = null;
+    let ocrLibraryPromise = null;
+    let previewUrl = null;
+    const oauthOrigin = "https://lostark.bible";
+    const localOAuthConfig = {
+      clientId: "3whkuyqjh5nuktilncbc4sugoq",
+      redirectUri: "http://localhost:8000/"
+    };
+    const pagesOAuthConfig = {
+      clientId: "5jsvvwx6vafsuzt2c5wnwee6ka",
+      redirectUri: "https://winjwinj.github.io/loa-part2-transfer/"
+    };
+    const oauthConfig = ["localhost", "127.0.0.1"].includes(location.hostname)
+      ? localOAuthConfig
+      : pagesOAuthConfig;
+    const oauthTokenKey = "bracelet-calculator.oauth-token";
+    const oauthStateKey = "bracelet-calculator.oauth-state";
+    const oauthVerifierKey = "bracelet-calculator.oauth-verifier";
+
+    function effectKey({ tier, effect }) {
+      return `${tier}::${effect}`;
+    }
+
+    function tooltipFor(option, quality) {
+      if (quality !== "none") {
+        return option[quality];
+      }
+      return `Low (Blue): ${option.low} | Mid (Purple): ${option.mid} | High (Orange): ${option.high}`;
+    }
+
+    function addLine(selectedEffect = null, fromOcr = false, roll = "none", role = currentRole, fromLoadout = false) {
+      const row = template.content.firstElementChild.cloneNode(true);
+      const effectSelect = row.querySelector(".effect");
+      const tierLabel = row.querySelector(".tier-label");
+      const rollSelect = row.querySelector(".roll");
+      roleEffects[role].forEach((item) => {
+        const option = document.createElement("option");
+        option.value = effectKey(item);
+        option.textContent = tooltipFor(item, roll);
+        option.title = option.textContent;
+        effectSelect.append(option);
+      });
+      if (selectedEffect) {
+        effectSelect.value = effectKey(selectedEffect);
+      }
+      const updateTierLabel = () => {
+        const selected = roleEffects[role].find((item) => effectKey(item) === effectSelect.value);
+        tierLabel.textContent = selected?.tier || "—";
+        tierLabel.classList.toggle("no-points", selected?.tier === "No points");
+        tierLabel.setAttribute("aria-label", selected ? `${selected.tier} usefulness tier` : "No tier selected");
+      };
+      const updateOptionTooltips = () => {
+        roleEffects[role].forEach((item) => {
+          const option = [...effectSelect.options].find((candidate) => candidate.value === effectKey(item));
+          option.textContent = tooltipFor(item, rollSelect.value);
+          option.title = option.textContent;
+        });
+      };
+      updateTierLabel();
+      rollSelect.value = roll;
+      updateOptionTooltips();
+      if (fromOcr) {
+        row.dataset.ocr = "true";
+      }
+      if (fromLoadout) {
+        row.dataset.loadout = "true";
+      }
+      row.querySelector(".remove").addEventListener("click", () => {
+        row.remove();
+        update();
+      });
+      row.querySelectorAll("select").forEach((select) => select.addEventListener("change", () => {
+        delete row.dataset.ocr;
+        delete row.dataset.loadout;
+        if (select === effectSelect) {
+          updateTierLabel();
+        }
+        if (select === rollSelect) {
+          updateOptionTooltips();
+        }
+        update();
+      }));
+      document.getElementById(`${role}-line-list`).append(row);
+      if (role === currentRole) {
+        update();
+      }
+      return row;
+    }
+
+    function switchRole(role) {
+      currentRole = role;
+      document.getElementById("dps-panel").hidden = role !== "dps";
+      document.getElementById("support-panel").hidden = role !== "support";
+      document.getElementById("dps-tab").setAttribute("aria-selected", String(role === "dps"));
+      document.getElementById("support-tab").setAttribute("aria-selected", String(role === "support"));
+      document.getElementById("dps-tab").tabIndex = role === "dps" ? 0 : -1;
+      document.getElementById("support-tab").tabIndex = role === "support" ? 0 : -1;
+      document.getElementById("result-heading").textContent = `${role === "dps" ? "DPS" : "Support"} scrolls`;
+      update();
+    }
+
+    function calculateScrollCount(max, score) {
+      return Math.max(1, Math.min(21, Math.round((max - score) * 1.45) + 1));
+    }
+
+    function update() {
+      const max = currentRole === "dps" ? 33 : 31;
+      const lineList = document.getElementById(`${currentRole}-line-list`);
+      const values = [...lineList.querySelectorAll(".line-row")].map((row) => {
+        const selected = roleEffects[currentRole].find((item) => effectKey(item) === row.querySelector(".effect").value);
+        const multiplier = rollMultipliers[row.querySelector(".roll").value];
+        return selected ? tierPoints[selected.tier] * multiplier : Number.NaN;
+      }).filter(Number.isFinite).sort((a, b) => b - a);
+      const counted = values.slice(0, 5);
+      const score = counted.reduce((sum, value) => sum + value, 0);
+      if (counted.length === 0) {
+        document.getElementById("scrolls").textContent = "—";
+        return;
+      }
+      document.getElementById("scrolls").textContent = calculateScrollCount(max, score);
+    }
+
+    function setCharacterStatus(message, isError = false) {
+      const status = document.getElementById("character-status");
+      status.textContent = message;
+      status.style.color = isError ? "var(--red)" : "var(--muted)";
+    }
+
+    function readOAuthToken() {
+      const stored = sessionStorage.getItem(oauthTokenKey);
+      if (!stored) {
+        return null;
+      }
+      const token = JSON.parse(stored);
+      if (!token.accessToken || token.expiresAt <= Date.now()) {
+        sessionStorage.removeItem(oauthTokenKey);
+        return null;
+      }
+      return token;
+    }
+
+    function updateCharacterControls(announceConnection = false) {
+      const token = readOAuthToken();
+      const loadButton = document.getElementById("load-character");
+      loadButton.disabled = !token;
+      const authButton = document.getElementById("auth-toggle");
+      authButton.textContent = token ? "Log out" : "Log in to lostark.bible";
+      authButton.disabled = !token && !oauthConfig.clientId;
+      if (announceConnection) {
+        if (token) {
+          setCharacterStatus("Account connected. Enter a character name and region to retrieve its recorded loadouts.");
+        } else if (!oauthConfig.clientId) {
+          setCharacterStatus(`Set the production client ID after registering ${oauthConfig.redirectUri} as its redirect URI.`);
+        } else {
+          setCharacterStatus(`Sign in from the top navigation. Registered redirect URI: ${oauthConfig.redirectUri}`);
+        }
+      }
+    }
+
+    function base64Url(bytes) {
+      let binary = "";
+      bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+      return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    }
+
+    async function beginOAuth() {
+      if (!oauthConfig.clientId) {
+        throw new Error(`A client ID is not configured for ${oauthConfig.redirectUri}.`);
+      }
+      if (location.origin !== new URL(oauthConfig.redirectUri).origin) {
+        throw new Error(`Open this app at ${oauthConfig.redirectUri}; the registered redirect URI must match exactly.`);
+      }
+      if (!crypto?.subtle) {
+        throw new Error("Secure browser cryptography is unavailable. Open the app at its registered HTTP(S) URL, not as a file.");
+      }
+      const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+      const challengeBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+      const state = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+      sessionStorage.setItem(oauthVerifierKey, verifier);
+      sessionStorage.setItem(oauthStateKey, state);
+
+      const authorizeUrl = new URL("/oauth/authorize", oauthOrigin);
+      authorizeUrl.search = new URLSearchParams({
+        client_id: oauthConfig.clientId,
+        redirect_uri: oauthConfig.redirectUri,
+        response_type: "code",
+        scope: "loadouts",
+        state,
+        code_challenge: base64Url(new Uint8Array(challengeBytes)),
+        code_challenge_method: "S256"
+      });
+      location.assign(authorizeUrl);
+    }
+
+    function clearOAuthSession() {
+      sessionStorage.removeItem(oauthTokenKey);
+      sessionStorage.removeItem(oauthStateKey);
+      sessionStorage.removeItem(oauthVerifierKey);
+      ["dps", "support"].forEach((role) => {
+        document.querySelectorAll(`#${role}-line-list .line-row[data-loadout='true']`).forEach((row) => row.remove());
+      });
+      document.getElementById("character-name").value = "";
+      document.getElementById("character-data").hidden = true;
+      document.getElementById("character-json").textContent = "";
+      update();
+    }
+
+    async function logOutOfLostArkBible() {
+      const token = readOAuthToken();
+      if (!token || !window.confirm("Log out of lostark.bible and revoke this app's access?")) {
+        return;
+      }
+      const authButton = document.getElementById("auth-toggle");
+      authButton.disabled = true;
+      try {
+        const response = await fetch(new URL("/oauth/revoke", oauthOrigin), {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ token: token.accessToken, client_id: oauthConfig.clientId })
+        });
+        if (!response.ok) {
+          throw new Error(`Token revocation failed: ${await responseError(response)}`);
+        }
+        clearOAuthSession();
+        updateCharacterControls();
+        setCharacterStatus("Logged out; app access was revoked.");
+      } catch (error) {
+        clearOAuthSession();
+        updateCharacterControls();
+        setCharacterStatus(`Logged out in this browser, but token revocation failed: ${error.message}`, true);
+      }
+    }
+
+    async function responseError(response) {
+      const bodyText = await response.text();
+      try {
+        const body = JSON.parse(bodyText);
+        return body.error_description || body.error || bodyText || `HTTP ${response.status}`;
+      } catch {
+        return bodyText || `HTTP ${response.status}`;
+      }
+    }
+
+    function optionForSpecialId(familyId) {
+      const effect = specialEffectsById[familyId - 1];
+      return effect ? braceletOptions.find((option) => option.effect === effect) || null : null;
+    }
+
+    function exactRollQuality(option, value) {
+      const qualities = ["low", "mid", "high"];
+      const matches = qualities.filter((quality) => [...option[quality].matchAll(/[\d,]+(?:\.\d+)?/g)]
+        .some(([number]) => Number(number.replace(/,/g, "")) === value));
+      return matches.length === 1 ? matches[0] : "none";
+    }
+
+    function tenBandInfo(value, min, max) {
+      if (value < min || value > max) {
+        return { band: null, quality: "none" };
+      }
+      const band = Math.min(9, Math.floor(((value - min) / (max - min)) * 10)) + 1;
+      return { band, quality: band <= 3 ? "low" : band <= 7 ? "mid" : "high" };
+    }
+
+    function traitQuality(value) {
+      if (value >= 61 && value <= 80) return "low";
+      if (value >= 81 && value <= 100) return "mid";
+      if (value >= 101 && value <= 120) return "high";
+      return "none";
+    }
+
+    function decodeBraceletStat(stat) {
+      const result = {
+        type: stat?.type ?? null,
+        index: stat?.index ?? null,
+        value: stat?.value ?? null,
+        fixed: stat?.fixed ?? null,
+        category: "unknown",
+        family: "unknown",
+        effect: null,
+        quality: "none"
+      };
+      const type = Number(stat?.type);
+      const index = Number(stat?.index);
+      const value = Number(stat?.value);
+      if (!Number.isInteger(type) || !Number.isInteger(index) || !Number.isFinite(value)) {
+        return result;
+      }
+
+      if (type === 2) {
+        const mapping = type2Index[index];
+        if (!mapping) {
+          return result;
+        }
+        result.category = mapping.category;
+        result.family = mapping.family || "special";
+        result.stat = mapping.stat || null;
+        result.familyId = mapping.familyId || null;
+        const normalizedValue = mapping.centi ? value / 100 : value;
+        result.normalizedValue = normalizedValue;
+        result.displayValue = mapping.centi ? `${normalizedValue.toFixed(2)}%` : String(normalizedValue);
+
+        if (mapping.category === "special") {
+          const option = optionForSpecialId(mapping.familyId);
+          if (option) {
+            result.effect = option.effect;
+            result.quality = exactRollQuality(option, normalizedValue);
+          }
+          return result;
+        }
+
+        if (mapping.family === "mainStat") {
+          result.effect = "Strength / Dexterity / Intelligence";
+          const grade = tenBandInfo(value, 9600, 16000);
+          result.gradeBand = grade.band;
+          result.quality = grade.quality;
+        } else if (mapping.family === "vitality") {
+          result.effect = "Vitality";
+          const grade = tenBandInfo(value, 4000, 6000);
+          result.gradeBand = grade.band;
+          result.quality = grade.quality;
+        } else {
+          const traitEffects = {
+            crit: "Crit",
+            spec: "Specialization",
+            domination: "Domination",
+            swiftness: "Swiftness",
+            endurance: "Endurance",
+            expertise: "Expertise"
+          };
+          result.effect = traitEffects[mapping.family] || null;
+          result.quality = traitQuality(value);
+        }
+        return result;
+      }
+
+      if (type === 3 || type === 4) {
+        const basePt = type === 3 ? 11000 : 605100000;
+        const off = index - basePt;
+        const gradeDigit = off % 10;
+        const quality = ({ 1: "high", 2: "mid", 3: "low" })[gradeDigit];
+        if (off < 0 || !quality) {
+          return result;
+        }
+        const n = (off - gradeDigit) / 10;
+        const familyId = n >= 26 && n <= 35 ? n - 25 : n + 10;
+        const option = optionForSpecialId(familyId);
+        result.category = "special";
+        result.family = "special";
+        result.familyId = familyId;
+        result.gradeDigit = gradeDigit;
+        result.effect = option?.effect || null;
+        result.quality = option ? quality : "none";
+        result.displayValue = String(value);
+      }
+      return result;
+    }
+
+    function extractRaidBracelet(payload) {
+      if (!payload || !Array.isArray(payload.loadouts)) {
+        throw new Error("The character response does not contain a loadouts array.");
+      }
+      const raidLoadout = payload.loadouts.find((loadout) => loadout.classification === "most_recent_raid");
+      if (!raidLoadout) {
+        throw new Error("No most_recent_raid loadout is recorded for this character.");
+      }
+      if (!Array.isArray(raidLoadout.items)) {
+        throw new Error("The most_recent_raid loadout does not contain an items array.");
+      }
+      const bracelet = raidLoadout.items.find((item) => item.slot === "bracelet");
+      if (!bracelet || !bracelet.data || !Array.isArray(bracelet.data.stats)) {
+        throw new Error("The most_recent_raid loadout has no bracelet with a stats array.");
+      }
+      return {
+        id: bracelet.id ?? null,
+        data: {
+          stats: bracelet.data.stats.map((stat) => ({
+            type: stat?.type ?? null,
+            index: stat?.index ?? null,
+            value: stat?.value ?? null,
+            fixed: stat?.fixed ?? null
+          })),
+          numRerolls: bracelet.data.numRerolls ?? null,
+          numTicketRerolls: bracelet.data.numTicketRerolls ?? null
+        }
+      };
+    }
+
+    function importBraceletStats(decodedStats) {
+      const counts = {};
+      ["dps", "support"].forEach((role) => {
+        const lineList = document.getElementById(`${role}-line-list`);
+        lineList.querySelectorAll(".line-row").forEach((row) => {
+          if (row.dataset.loadout === "true" || (role === "dps" && !row.querySelector(".effect").value)) {
+            row.remove();
+          }
+        });
+        counts[role] = { added: 0, omitted: 0 };
+        decodedStats.forEach((stat) => {
+          if (!stat.effect) {
+            return;
+          }
+          const option = roleEffects[role].find((item) => item.effect === stat.effect);
+          if (!option) {
+            counts[role].omitted += 1;
+            return;
+          }
+          addLine(option, false, stat.quality, role, true);
+          counts[role].added += 1;
+        });
+      });
+      update();
+      return counts;
+    }
+
+    async function handleOAuthCallback() {
+      const params = new URLSearchParams(location.search);
+      const code = params.get("code");
+      const oauthError = params.get("error");
+      if (!code && !oauthError) {
+        updateCharacterControls(true);
+        return;
+      }
+      history.replaceState(null, "", `${location.pathname}${location.hash}`);
+      if (oauthError) {
+        sessionStorage.removeItem(oauthStateKey);
+        sessionStorage.removeItem(oauthVerifierKey);
+        throw new Error(`Authorization was not completed: ${oauthError}`);
+      }
+
+      const expectedState = sessionStorage.getItem(oauthStateKey);
+      const verifier = sessionStorage.getItem(oauthVerifierKey);
+      sessionStorage.removeItem(oauthStateKey);
+      sessionStorage.removeItem(oauthVerifierKey);
+      if (!expectedState || params.get("state") !== expectedState || !verifier) {
+        throw new Error("The authorization response could not be verified. Connect again and keep this browser tab open.");
+      }
+
+      const body = new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: oauthConfig.redirectUri,
+        client_id: oauthConfig.clientId,
+        code_verifier: verifier
+      });
+      const response = await fetch(new URL("/oauth/token", oauthOrigin), {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body
+      });
+      if (!response.ok) {
+        throw new Error(`Token exchange failed: ${await responseError(response)}`);
+      }
+      const tokenResponse = await response.json();
+      if (!tokenResponse.access_token || !Number.isFinite(tokenResponse.expires_in)) {
+        throw new Error("Token exchange returned an unexpected response.");
+      }
+      sessionStorage.setItem(oauthTokenKey, JSON.stringify({
+        accessToken: tokenResponse.access_token,
+        expiresAt: Date.now() + tokenResponse.expires_in * 1000
+      }));
+      updateCharacterControls(true);
+    }
+
+    async function loadCharacterLoadout(event) {
+      event.preventDefault();
+      const characterName = document.getElementById("character-name").value.trim();
+      if (!characterName) {
+        setCharacterStatus("Enter a character name.", true);
+        return;
+      }
+      const token = readOAuthToken();
+      if (!token) {
+        updateCharacterControls();
+        setCharacterStatus("Connect your lostark.bible account before loading a character.", true);
+        return;
+      }
+
+      const button = document.getElementById("load-character");
+      button.disabled = true;
+      setCharacterStatus(`Loading ${characterName}'s recorded loadouts…`);
+      try {
+        const region = document.getElementById("character-region").value;
+        const url = new URL(`/api/oauth/loadouts/${encodeURIComponent(characterName)}`, oauthOrigin);
+        url.searchParams.set("region", region);
+        const response = await fetch(url, {
+          headers: { Authorization: `Bearer ${token.accessToken}` }
+        });
+        if (!response.ok) {
+          const errorMessage = await responseError(response);
+          if (response.status === 401) {
+            sessionStorage.removeItem(oauthTokenKey);
+            updateCharacterControls();
+          }
+          throw new Error(`Could not load character: ${errorMessage}`);
+        }
+        const loadoutResponse = await response.json();
+        const bracelet = extractRaidBracelet(loadoutResponse);
+        const decodedStats = bracelet.data.stats.map((stat) => {
+          const decoded = decodeBraceletStat(stat);
+          const option = braceletOptions.find((item) => item.effect === decoded.effect);
+          return {
+            ...decoded,
+            dpsTier: option?.dpsTier || "Not on list",
+            supportTier: option?.supportTier || "Not on list"
+          };
+        });
+        const imported = importBraceletStats(decodedStats);
+        const unknownCount = decodedStats.filter((stat) => !stat.effect).length;
+        const unknownQualityCount = decodedStats.filter((stat) => stat.effect && stat.quality === "none").length;
+        const notOnRoleList = imported.dps.omitted + imported.support.omitted;
+        const result = {
+          id: bracelet.id,
+          data: bracelet.data,
+          decodedStats
+        };
+        document.getElementById("character-json").textContent = JSON.stringify(result, null, 2);
+        document.getElementById("character-data").hidden = false;
+        const notes = [];
+        if (unknownCount) notes.push(`${unknownCount} stat(s) could not be decoded`);
+        if (unknownQualityCount) notes.push(`${unknownQualityCount} line(s) have unknown roll quality; review them`);
+        if (notOnRoleList) notes.push(`${notOnRoleList} stat/role combination(s) are not on a role list`);
+        setCharacterStatus(
+          `Loaded bracelet ${bracelet.id ?? "(no ID)"} from ${characterName} (${region}); imported ${imported.dps.added} DPS and ${imported.support.added} Support lines.${notes.length ? ` ${notes.join("; ")}.` : ""}`
+        );
+      } catch (error) {
+        setCharacterStatus(error.message, true);
+      } finally {
+        updateCharacterControls();
+      }
+    }
+
+    function loadOcrLibrary() {
+      if (window.Tesseract) {
+        return Promise.resolve(window.Tesseract);
+      }
+      if (!ocrLibraryPromise) {
+        ocrLibraryPromise = new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+          script.async = true;
+          script.onload = () => resolve(window.Tesseract);
+          script.onerror = () => {
+            ocrLibraryPromise = null;
+            reject(new Error("Could not load the OCR engine. Check your internet connection and try again."));
+          };
+          document.head.appendChild(script);
+        });
+      }
+      return ocrLibraryPromise;
+    }
+
+    function detectRollQuality(effect, text) {
+      const definition = braceletOptions.find((option) => option.effect === effect.effect);
+      if (!definition) {
+        return "none";
+      }
+      const qualities = ["low", "mid", "high"];
+      const ranges = (value) => [...value.matchAll(/([\d,]+(?:\.\d+)?)\s*[–-]\s*([\d,]+(?:\.\d+)?)/g)]
+        .map(([, min, max]) => [Number(min.replace(/,/g, "")), Number(max.replace(/,/g, ""))]);
+      const numbers = (value) => [...value.matchAll(/[\d,]+(?:\.\d+)?/g)]
+        .map(([number]) => Number(number.replace(/,/g, "")));
+      const textNumbers = numbers(text);
+      const variantText = qualities.map((quality) => definition[quality]);
+      const variantNumbers = variantText.map((value) => numbers(value.replace(/[\d,]+(?:\.\d+)?\s*[–-]\s*[\d,]+(?:\.\d+)?/g, "")));
+      const countNumber = (values, number) => values.filter((candidate) => candidate === number).length;
+      const matches = qualities.filter((quality, index) => {
+        const exactMatch = variantNumbers[index].some((number) => {
+          const count = countNumber(variantNumbers[index], number);
+          return count > 0
+            && countNumber(textNumbers, number) === count
+            && variantNumbers.every((candidate, candidateIndex) =>
+              candidateIndex === index || countNumber(candidate, number) !== count
+            );
+        });
+        const rangeMatch = ranges(definition[quality]).some(([min, max]) =>
+          textNumbers.some((number) => number >= min && number <= max)
+        );
+        return exactMatch || rangeMatch;
+      });
+      return matches.length === 1 ? matches[0] : "none";
+    }
+
+    function matchOcrLine(line, role = currentRole) {
+      const effectByName = (effect) => roleEffects[role].find((item) => item.effect === effect) || null;
+      const text = line.toLowerCase().replace(/’/g, "'").replace(/\s+/g, " ").trim();
+      if (/party member protection and recovery effect/.test(text)) {
+        return effectByName("Party Member protection and recovery effect");
+      }
+      if (/combat hp recovery/.test(text)) {
+        return effectByName("Combat HP Recovery");
+      }
+      if (/combat resource natural recovery/.test(text)) {
+        return effectByName("Combat Resource Natural Recovery");
+      }
+      if (/\bdomination\b/.test(text)) {
+        return effectByName("Domination");
+      }
+      if (/\bendurance\b/.test(text)) {
+        return effectByName("Endurance");
+      }
+      if (/\bexpertise\b/.test(text)) {
+        return effectByName("Expertise");
+      }
+      if (/\bvitality\b/.test(text)) {
+        return effectByName("Vitality");
+      }
+      if (/\bmag\. defense\b/.test(text)) {
+        return effectByName("Mag. Defense");
+      }
+      if (/\bmax hp\b/.test(text)) {
+        return effectByName("Max HP");
+      }
+      if (/\bphy\. defense\b/.test(text)) {
+        return effectByName("Phy. Defense");
+      }
+      if (/damage to challenge or lower monsters/.test(text)) {
+        return effectByName("Damage to Challenge or lower monsters");
+      }
+      if (/incoming damage from challenge or lower monsters/.test(text)) {
+        return effectByName("Incoming Damage from Challenge or lower monsters");
+      }
+      if (/paralysis and push immunity/.test(text)) {
+        return effectByName("On hit, Paralysis and Push Immunity");
+      }
+      if (/movement skill\/stand up cooldown/.test(text)) {
+        return effectByName("Movement Skill/Stand Up cooldown");
+      }
+      if (/target(?:'s)?\s+crit\s+(?:damage|dmg)(?:\s+resistance)?/.test(text)) {
+        return effectByName("Target Crit Damage Resistance reduction + Ally Attack Power Enhancement increase");
+      }
+      if (/target(?:'s)?\s+crit\s+resistance/.test(text)) {
+        return effectByName("Target Crit Resistance reduction + Ally Attack Power Enhancement increase");
+      }
+      if (/target(?:'s)?\s+defense(?: reduction)?/.test(text)) {
+        return effectByName("Target Defense reduction + Ally Attack Power Enhancement increase");
+      }
+      if (/damage for shielded allies/.test(text)) {
+        return effectByName("A target protected by a party effect gains increased Damage to Foes for 5s + Ally Attack Power Enhancement increase");
+      }
+      if (/target protected|targets? that already have|party[- ]wide|party effect/.test(text)) {
+        return effectByName("A target protected by a party effect gains increased Damage to Foes for 5s + Ally Attack Power Enhancement increase");
+      }
+      if (/\b(strength|dexterity|intelligence)\b/.test(text)) {
+        return effectByName("Strength / Dexterity / Intelligence");
+      }
+      if (/ally damage enhancement/.test(text)) {
+        return effectByName("Ally Damage Enhancement increase");
+      }
+      if (/ally\s+(?:attack|atk\.?)(?:\s+power)?\s+enhancement/.test(text)) {
+        return effectByName("Ally Attack Power Enhancement increase");
+      }
+      if (/(?:attack|atk\.?)\s*(?:\/|&|and)\s*(?:move|movement)\s*speed/.test(text) && !/weapon power/.test(text)) {
+        return effectByName("Attack & Move Speed");
+      }
+      if (/weapon power/.test(text)) {
+        if (/every second|(?:attack|atk\.?)\s*(?:\/|&|and)\s*(?:move|movement)\s*speed/.test(text)) {
+          return effectByName("On hit, Weapon Power and Attack / Move Speed increase every second for 10s");
+        }
+        if (/120s|120 seconds|every 30\s*(?:s|sec(?:onds?)?)/.test(text)) {
+          return effectByName("Weapon Power increase + additional Weapon Power for 120s every 30s");
+        }
+        if (/50%|half hp|half health/.test(text)) {
+          return effectByName("Weapon Power increase + additional Weapon Power while your HP is at least 50%");
+        }
+        return effectByName("Weapon Power increase");
+      }
+      if (/back attack/.test(text)) {
+        return effectByName("Damage to Foes increase for Back Attack skills");
+      }
+      if (/(?:front(?:al)?(?:\s*\(\s*head\s*\))?|head)\s+attack/.test(text)) {
+        return effectByName("Damage to Foes increase for Front Attack skills");
+      }
+      if (/non[- ]directional/.test(text)) {
+        return effectByName("Damage to Foes increase for non-directional skills");
+      }
+      if (/crit rate/.test(text) && /increased damage on critical hits|crit hit damage/.test(text)) {
+        return effectByName("Crit Rate increase + increased damage on critical hits");
+      }
+      if (/crit damage/.test(text) && /increased damage on critical hits|crit hit damage/.test(text)) {
+        return effectByName("Crit Damage increase + increased damage on critical hits");
+      }
+      if (/additional damage/.test(text) && /demons?|archdemons?/.test(text)) {
+        return effectByName("Additional Damage increase + damage against Demons and Archdemons");
+      }
+      if (/longer cooldowns|skill cooldown/.test(text) && /damage to foes|outgoing damage/.test(text)) {
+        return effectByName("Longer cooldowns + increased Damage to Foes");
+      }
+      if (/damage to foes|outgoing damage/.test(text) && /staggered (?:foes|targets)/.test(text)) {
+        return effectByName("Damage to Foes increase + damage against staggered foes");
+      }
+      if (/additional damage/.test(text)) {
+        return effectByName("Additional Damage increase");
+      }
+      if (/crit rate/.test(text)) {
+        return effectByName("Crit Rate increase");
+      }
+      if (/crit damage/.test(text)) {
+        return effectByName("Crit Damage increase");
+      }
+      if (/damage to foes|outgoing damage/.test(text)) {
+        return effectByName("Damage to Foes increase");
+      }
+      if (/specialization/.test(text)) {
+        return effectByName("Specialization");
+      }
+      if (/\bswiftness\b|\bswift\b/.test(text)) {
+        return effectByName("Swiftness");
+      }
+      if (/\bcrit\b/.test(text) && role === "dps") {
+        return effectByName("Crit");
+      }
+      return null;
+    }
+
+    function combineOcrLines(lines) {
+      const combinations = [
+        { start: /crit (?:rate|damage)\s+\+/, continuation: /crit hit damage/ },
+        { start: /additional damage\s+\+/, continuation: /bonus vs\.?\s+(?:demon|archdemon)/ },
+        { start: /skill cooldown\s+\+/, continuation: /outgoing damage\s+\+/ },
+        { start: /outgoing damage\s+\+[\d.]+%/, continuation: /outgoing damage\s+\+[\d.]+%.*staggered foes/ },
+        { start: /weapon power\s+\+[\d,]+/, continuation: /when your hp.*50%/ },
+        { start: /weapon power\s+\+[\d,]+/, continuation: /upon hit.*120s.*30s/ },
+        { start: /on hit.*weapon power\s+\+/, continuation: /atk\.?\/move speed\s+\+/ }
+      ];
+      const combined = [];
+      for (let index = 0; index < lines.length; index += 1) {
+        let line = lines[index];
+        while (index + 1 < lines.length && combinations.some(({ start, continuation }) =>
+          start.test(line.toLowerCase()) && continuation.test(lines[index + 1].toLowerCase())
+        )) {
+          line += ` ${lines[index + 1]}`;
+          index += 1;
+        }
+        combined.push(line);
+      }
+      return combined;
+    }
+
+    function applyOcrText(text) {
+      const lines = combineOcrLines(text.split(/\r?\n/).map((line) => line.trim()).filter((line) =>
+        line && /[a-z]/i.test(line) && !/^(bracelet\s+)?bonus$/i.test(line)
+      ));
+      const results = ["dps", "support"].map((role) => {
+        const lineList = document.getElementById(`${role}-line-list`);
+        [...lineList.querySelectorAll(".line-row")].filter((row) => row.dataset.ocr === "true").forEach((row) => row.remove());
+
+        const matched = [];
+        const unmatched = [];
+        let pairedAllyEnhancementIndex = null;
+        let shieldedDamageIndex = null;
+        lines.forEach((line) => {
+          const normalizedLine = line.toLowerCase();
+          if (/this effect is limited|single application per party|does not apply to|effects with no duration/.test(normalizedLine)) {
+            return;
+          }
+          const startsShieldedEffect = /target protected|targets? that already have|party[- ]wide|party effect|damage for shielded allies/.test(normalizedLine);
+          const standaloneAllyEnhancement = /\bally\s+(?:attack|atk\.?)(?:\s+power)?\s+enhancement\b/.test(normalizedLine)
+            && !/target|party effect|outgoing damage/.test(normalizedLine);
+          if (pairedAllyEnhancementIndex !== null && standaloneAllyEnhancement) {
+            matched[pairedAllyEnhancementIndex].text += ` ${line}`;
+            pairedAllyEnhancementIndex = null;
+            return;
+          }
+          if (shieldedDamageIndex !== null && /outgoing damage/.test(normalizedLine) && !startsShieldedEffect) {
+            matched[shieldedDamageIndex].text += ` ${line}`;
+            shieldedDamageIndex = null;
+            return;
+          }
+          const effect = matchOcrLine(line, role);
+          if (effect) {
+            matched.push({ effect, text: line });
+            const currentIndex = matched.length - 1;
+            const containsAllyEnhancement = /\bally\s+(?:attack|atk\.?)(?:\s+power)?\s+enhancement\b/.test(normalizedLine);
+            pairedAllyEnhancementIndex = effect.effect.includes(" + Ally Attack Power Enhancement increase")
+              && !containsAllyEnhancement ? currentIndex : null;
+            shieldedDamageIndex = startsShieldedEffect && !/outgoing damage/.test(normalizedLine)
+              ? currentIndex : null;
+          } else if ((pairedAllyEnhancementIndex !== null || shieldedDamageIndex !== null)
+            && /protective effect|incoming damage reduction|shield|hp regen|are granted|^per party\b/.test(normalizedLine)) {
+            return;
+          } else {
+            unmatched.push(line);
+          }
+        });
+        matched.forEach(({ effect, text }) => addLine(effect, true, detectRollQuality(effect, text), role));
+        return { role, matched, unmatched };
+      });
+
+      document.getElementById("ocr-text").textContent = text.trim() || "No text recognized.";
+      document.getElementById("ocr-readout").hidden = false;
+      update();
+      const matchStatus = document.getElementById("ocr-match-status");
+      matchStatus.hidden = false;
+      matchStatus.textContent = `${results.map(({ role, matched }) =>
+        `${role === "dps" ? "DPS" : "Support"}: ${matched.length} matched`
+      ).join(" · ")}. Review the selected effects and rolls in both tabs.`;
+      const unmatchedList = document.getElementById("ocr-unmatched");
+      unmatchedList.replaceChildren();
+      results.forEach(({ role, unmatched }) => unmatched.forEach((line) => {
+        const item = document.createElement("li");
+        item.textContent = `${role === "dps" ? "DPS" : "Support"} not matched: ${line}`;
+        unmatchedList.append(item);
+      }));
+      unmatchedList.hidden = results.every(({ unmatched }) => unmatched.length === 0);
+    }
+
+    async function scanScreenshot(file) {
+      const status = document.getElementById("ocr-status");
+      const preview = document.getElementById("ocr-preview");
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+      previewUrl = URL.createObjectURL(file);
+      preview.src = previewUrl;
+      preview.hidden = false;
+      status.textContent = "Loading OCR engine and recognizing image…";
+
+      try {
+        const Tesseract = await loadOcrLibrary();
+        if (!Tesseract) {
+          throw new Error("The OCR engine did not initialize.");
+        }
+        if (!ocrWorker) {
+          ocrWorker = await Tesseract.createWorker("eng", 1, {
+            workerPath: "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js",
+            corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5/tesseract-core.wasm.js",
+            langPath: "https://tessdata.projectnaptha.com/4.0.0",
+            logger: ({ status: progressStatus, progress }) => {
+              if (progressStatus === "recognizing text" && Number.isFinite(progress)) {
+                status.textContent = `Recognizing image… ${Math.round(progress * 100)}%`;
+              }
+            }
+          });
+        }
+        const { data } = await ocrWorker.recognize(file);
+        applyOcrText(data.text);
+        status.textContent = "Scan complete. Check the recognized text and matched effects before relying on the scroll count.";
+      } catch (error) {
+        console.error("Bracelet screenshot OCR failed:", error);
+        status.textContent = `OCR failed: ${error.message}`;
+        ocrWorker = null;
+      }
+    }
+
+    document.getElementById("auth-toggle").addEventListener("click", () => {
+      const operation = readOAuthToken() ? logOutOfLostArkBible() : beginOAuth();
+      operation.catch((error) => setCharacterStatus(error.message, true));
+    });
+    document.getElementById("character-form").addEventListener("submit", loadCharacterLoadout);
+    handleOAuthCallback().catch((error) => {
+      updateCharacterControls();
+      setCharacterStatus(error.message, true);
+    });
+
+    document.getElementById("dps-tab").addEventListener("click", () => switchRole("dps"));
+    document.getElementById("support-tab").addEventListener("click", () => switchRole("support"));
+    document.querySelector(".tabs").addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        const role = currentRole === "dps" ? "support" : "dps";
+        switchRole(role);
+        document.getElementById(`${role}-tab`).focus();
+      }
+    });
+    document.getElementById("add-line").addEventListener("click", () => addLine());
+    document.getElementById("clear-lines").addEventListener("click", () => {
+      document.getElementById(`${currentRole}-line-list`).replaceChildren();
+      update();
+    });
+    document.addEventListener("paste", (event) => {
+      const clipboardItems = [...(event.clipboardData?.items || [])];
+      const imageItem = clipboardItems.find((item) => item.kind === "file" && item.type.startsWith("image/"));
+      const image = imageItem?.getAsFile() || [...(event.clipboardData?.files || [])].find((file) => file.type.startsWith("image/"));
+      if (image) {
+        event.preventDefault();
+        return scanScreenshot(image);
+      } else if (event.target === document.getElementById("paste-target")) {
+        event.preventDefault();
+        document.getElementById("ocr-status").textContent = "The clipboard does not contain an image. Copy a screenshot, then press Ctrl+V again.";
+      }
+    });
+
+  </script>
+</body>
+</html>
