@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#11131b">
-  <title>Bracelet → Sigil Scrolls | Lost Ark Part 2</title>
+  <title>Bracelet Grade | Lost Ark Part 2</title>
   <style>
     :root {
       color-scheme: dark;
@@ -114,7 +114,7 @@
     .results { grid-column: 1; grid-row: 1; overflow: hidden; }
     .result-top { display: flex; min-height: 145px; flex-direction: column; justify-content: center; padding: 16px 14px; text-align: center; background: radial-gradient(ellipse at 50% -30%, #604c36, transparent 80%); }
     .result-label { color: var(--gold-bright); font-size: .72rem; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
-    .scroll-total { margin: 7px 0; color: var(--gold-bright); font-family: Georgia, "Times New Roman", serif; font-size: 3.2rem; font-weight: 700; line-height: 1; text-shadow: 0 0 24px #e7bd7233; }
+    .grade-value { margin: 7px 0; color: var(--gold-bright); font-family: Georgia, "Times New Roman", serif; font-size: 3.2rem; font-weight: 700; line-height: 1; text-shadow: 0 0 24px #e7bd7233; }
 
     details { margin-top: 18px; border: 1px solid var(--border); border-radius: 12px; background: #171a23; }
     summary { padding: 14px 17px; color: var(--gold-bright); cursor: pointer; font-size: .88rem; font-weight: 700; }
@@ -129,15 +129,15 @@
 <body>
   <nav class="site-nav" aria-label="Main navigation">
     <div class="nav-inner">
-      <a class="nav-brand" href="#top">Bracelet to Scrolls</a>
+      <a class="nav-brand" href="#top">Bracelet Grade</a>
       <button class="button button-primary" id="auth-toggle" type="button">Log in to lostark.bible</button>
     </div>
   </nav>
   <main class="shell" id="top">
     <header>
       <div class="eyebrow">Lost Ark · Part 2</div>
-      <h1>Bracelet to Scrolls</h1>
-      <p class="intro">Enter the lines on your bracelet to see how many Sigil Magick Infusion Scrolls it earns.</p>
+      <h1>Bracelet Grade</h1>
+      <p class="intro">Enter your bracelet lines to see its estimated grade.</p>
     </header>
 
     <section class="card character-card" aria-labelledby="character-heading">
@@ -217,9 +217,9 @@
 
       <section class="card results" aria-live="polite" aria-labelledby="result-heading">
         <div class="result-top">
-          <div class="result-label" id="result-heading">DPS scrolls</div>
-          <div class="scroll-total" id="scrolls">—</div>
-          <div class="subtle">Sigil Magick Infusion Scrolls</div>
+          <div class="result-label" id="result-heading">Best grade</div>
+          <div class="grade-value" id="grade">—</div>
+          <div class="subtle">Best of DPS and Support</div>
         </div>
       </section>
     </div>
@@ -446,29 +446,33 @@
       document.getElementById("support-tab").setAttribute("aria-selected", String(role === "support"));
       document.getElementById("dps-tab").tabIndex = role === "dps" ? 0 : -1;
       document.getElementById("support-tab").tabIndex = role === "support" ? 0 : -1;
-      document.getElementById("result-heading").textContent = `${role === "dps" ? "DPS" : "Support"} scrolls`;
       update();
     }
 
-    function calculateScrollCount(max, score) {
+    function calculateGrade(max, score) {
       return Math.max(1, Math.min(21, Math.round((max - score) * 1.45) + 1));
     }
 
-    function update() {
-      const max = currentRole === "dps" ? 33 : 31;
-      const lineList = document.getElementById(`${currentRole}-line-list`);
+    function scoreForRole(role) {
+      const lineList = document.getElementById(`${role}-line-list`);
       const values = [...lineList.querySelectorAll(".line-row")].map((row) => {
-        const selected = roleEffects[currentRole].find((item) => effectKey(item) === row.querySelector(".effect").value);
+        const selected = roleEffects[role].find((item) => effectKey(item) === row.querySelector(".effect").value);
         const multiplier = rollMultipliers[row.querySelector(".roll").value];
         return selected ? tierPoints[selected.tier] * multiplier : Number.NaN;
       }).filter(Number.isFinite).sort((a, b) => b - a);
       const counted = values.slice(0, 5);
-      const score = counted.reduce((sum, value) => sum + value, 0);
-      if (counted.length === 0) {
-        document.getElementById("scrolls").textContent = "—";
-        return;
-      }
-      document.getElementById("scrolls").textContent = calculateScrollCount(max, score);
+      return { lineCount: counted.length, score: counted.reduce((sum, value) => sum + value, 0) };
+    }
+
+    function update() {
+      const grades = ["dps", "support"].flatMap((role) => {
+        const { lineCount, score } = scoreForRole(role);
+        if (lineCount === 0) {
+          return [];
+        }
+        return [calculateGrade(role === "dps" ? 33 : 31, score)];
+      });
+      document.getElementById("grade").textContent = grades.length ? `G${Math.min(...grades)}` : "—";
     }
 
     function setCharacterStatus(message, isError = false) {
@@ -1185,7 +1189,7 @@
         }
         const { data } = await ocrWorker.recognize(file);
         applyOcrText(data.text);
-        status.textContent = "Scan complete. Check the recognized text and matched effects before relying on the scroll count.";
+        status.textContent = "Scan complete. Check the recognized text and matched effects before relying on the grade.";
       } catch (error) {
         console.error("Bracelet screenshot OCR failed:", error);
         status.textContent = `OCR failed: ${error.message}`;
