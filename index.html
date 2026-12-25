@@ -19,6 +19,12 @@
       --purple: #b6a0fa;
       --green: #9bd6b0;
       --red: #e99b9b;
+      --tooltip-green: #75c375;
+      --tooltip-blue: #00b5ff;
+      --tooltip-purple: #ce43fc;
+      --tooltip-orange: #fe9600;
+      --tooltip-neutral: #75c375;
+      --tooltip-negative-neutral: #ff9999;
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
 
@@ -56,10 +62,32 @@
     }
     .tab[aria-selected="true"] { border-color: #92733f; color: var(--gold-bright); background: #30291f; }
     .line-list { display: grid; gap: 9px; }
-    .line-headings, .line-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) 106px 36px; gap: 8px; align-items: center; }
-    .line-headings { margin-bottom: 6px; color: var(--muted); font-size: .7rem; font-weight: 700; }
+    .line-headings { display: grid; grid-template-columns: 72px minmax(0, 1fr) 36px; gap: 8px; align-items: center; margin-bottom: 6px; color: var(--muted); font-size: .7rem; font-weight: 700; }
+    .line-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) 36px; grid-template-rows: auto auto; gap: 7px 8px; align-items: start; }
     .tier-label { overflow: hidden; color: var(--gold-bright); font-size: .76rem; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
     .tier-label.no-points { color: var(--muted); }
+    .effect-picker { position: relative; grid-column: 2; grid-row: 1; min-width: 0; }
+    .effect-picker-button {
+      display: block; width: 100%; min-height: 43px; padding: 9px 33px 9px 11px;
+      overflow: hidden; border: 1px solid var(--border); border-radius: 8px; color: var(--text);
+      background: #141721; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+    }
+    .effect-picker-button:hover, .effect-picker-button:focus-visible { border-color: #5b6176; outline: none; }
+    .effect-picker-menu {
+      position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; max-height: 320px;
+      overflow-y: auto; padding: 4px; border: 1px solid var(--border); border-radius: 8px;
+      background: #141721; box-shadow: 0 12px 30px #0008;
+    }
+    .effect-picker-option {
+      display: block; width: 100%; padding: 8px 9px; border: 0; border-radius: 5px;
+      color: var(--text); background: transparent; text-align: left; white-space: normal;
+      overflow-wrap: anywhere; cursor: pointer; font: inherit; line-height: 1.4;
+    }
+    .effect-picker-option:hover, .effect-picker-option:focus-visible,
+    .effect-picker-option[aria-selected="true"] { outline: none; background: #292d3b; }
+    .effect { display: none; }
+    .tooltip-full { grid-column: 2 / 4; grid-row: 2; margin: -1px 0 1px; color: var(--text); font-size: .76rem; line-height: 1.45; overflow-wrap: anywhere; }
+    .remove { grid-column: 3; grid-row: 1; }
     select {
       width: 100%;
       min-height: 43px;
@@ -172,7 +200,7 @@
       <details class="character-data" id="character-data" hidden>
         <summary>Review extracted bracelet data</summary>
         <div class="details-content">
-        <p>Raw stats and reroll counts are preserved; decoded fields include the category, mapped effect, and inferred roll quality.</p>
+        <p>Raw stats and reroll counts are preserved; decoded fields include the category and mapped effect.</p>
           <pre id="character-json"></pre>
         </div>
       </details>
@@ -183,7 +211,7 @@
         <div class="card-heading">
           <div>
             <h2 id="lines-title">Bracelet lines</h2>
-            <div class="subtle">Add your lines and select a roll for each, if applicable.</div>
+            <div class="subtle">Add lines by selecting the exact in-game tooltip text.</div>
           </div>
         </div>
         <div class="tabs" role="tablist" aria-label="Bracelet type">
@@ -191,11 +219,11 @@
           <button class="tab" id="support-tab" type="button" role="tab" aria-selected="false" aria-controls="support-panel" tabindex="-1">Support</button>
         </div>
         <div id="dps-panel" role="tabpanel" aria-labelledby="dps-tab">
-          <div class="line-headings" aria-hidden="true"><span>Tier</span><span>In-game tooltip</span><span>Roll</span><span></span></div>
+          <div class="line-headings" aria-hidden="true"><span>Tier</span><span>In-game tooltip</span><span></span></div>
           <div class="line-list" id="dps-line-list"></div>
         </div>
         <div id="support-panel" role="tabpanel" aria-labelledby="support-tab" hidden>
-          <div class="line-headings" aria-hidden="true"><span>Tier</span><span>In-game tooltip</span><span>Roll</span><span></span></div>
+          <div class="line-headings" aria-hidden="true"><span>Tier</span><span>In-game tooltip</span><span></span></div>
           <div class="line-list" id="support-line-list"></div>
         </div>
         <div class="actions">
@@ -228,9 +256,9 @@
 
       <section class="card results" aria-live="polite" aria-labelledby="result-heading">
         <div class="result-top">
-          <div class="result-label" id="result-heading">Best grade</div>
+          <div class="result-label" id="result-heading">DPS grade</div>
           <div class="grade-value" id="grade">—</div>
-          <div class="subtle">Best of DPS and Support</div>
+          <div class="subtle" id="grade-role">Current tab only</div>
         </div>
       </section>
     </div>
@@ -241,16 +269,17 @@
   <template id="line-template">
     <div class="line-row">
       <span class="tier-label" aria-label="Usefulness tier">—</span>
-      <select class="effect" aria-label="In-game bracelet tooltip text">
-        <option value="">Select a bracelet line…</option>
-      </select>
-      <select class="roll" aria-label="Roll quality">
-        <option value="none">No roll / unknown</option>
-        <option value="high">High</option>
-        <option value="mid">Mid</option>
-        <option value="low">Low</option>
-      </select>
+      <div class="effect-picker">
+        <button class="effect-picker-button" type="button" aria-label="Select a bracelet line" aria-haspopup="listbox" aria-expanded="false">
+          Select a bracelet line…
+        </button>
+        <div class="effect-picker-menu" role="listbox" aria-label="Bracelet line options" hidden></div>
+        <select class="effect" aria-label="In-game bracelet tooltip text" tabindex="-1" hidden>
+          <option value="">Select a bracelet line…</option>
+        </select>
+      </div>
       <button class="remove" type="button" aria-label="Remove line">×</button>
+      <div class="tooltip-full" hidden></div>
     </div>
   </template>
 
@@ -284,8 +313,8 @@
       { effect: "A target protected by a party effect gains increased Damage to Foes for 5s + Ally Attack Power Enhancement increase", label: "Damage for shielded allies + Ally Atk. Enhancement", dpsTier: "Tier 4", supportTier: "Tier 1", low: "Targets that already have a party-wide protective effect (Shield, HP Regen, Incoming Damage Reduction) are granted Outgoing Damage +0.9% for 5s. This effect is limited to a single application per party and does not apply to protective effects with no duration. Ally Atk. Power Enhancement +2%.", mid: "Targets that already have a party-wide protective effect (Shield, HP Regen, Incoming Damage Reduction) are granted Outgoing Damage +1.1% for 5s. This effect is limited to a single application per party and does not apply to protective effects with no duration. Ally Atk. Power Enhancement +2.5%.", high: "Targets that already have a party-wide protective effect (Shield, HP Regen, Incoming Damage Reduction) are granted Outgoing Damage +1.3% for 5s. This effect is limited to a single application per party and does not apply to protective effects with no duration. Ally Atk. Power Enhancement +3%." },
       { effect: "Ally Damage Enhancement increase", label: "Ally Damage Enhancement", dpsTier: null, supportTier: "Tier 2", low: "Ally Damage Enhancement Effect +6.00%", mid: "Ally Damage Enhancement Effect +7.50%", high: "Ally Damage Enhancement Effect +9.00%" },
       { effect: "Ally Attack Power Enhancement increase", label: "Ally Attack Enhancement", dpsTier: null, supportTier: "Tier 2", low: "Ally Atk. Power Enhancement Effect +4.00%", mid: "Ally Atk. Power Enhancement Effect +5.00%", high: "Ally Atk. Power Enhancement Effect +6.00%" },
-      { effect: "Strength / Dexterity / Intelligence", label: "Strength / Dexterity / Intelligence", dpsTier: "Tier 5", supportTier: "Tier 4", low: "Strength / Dexterity / Intelligence +2,500–3,333", mid: "Strength / Dexterity / Intelligence +3,334–4,166", high: "Strength / Dexterity / Intelligence +4,167–5,000" },
-      { effect: "Vitality", label: "Vitality", dpsTier: "No points", supportTier: "No points", low: "Vitality +1,500–2,333", mid: "Vitality +2,334–3,166", high: "Vitality +3,167–4,000" },
+      { effect: "Strength / Dexterity / Intelligence", label: "Strength / Dexterity / Intelligence", dpsTier: "Tier 5", supportTier: "Tier 4", low: "Strength / Dexterity / Intelligence +9,600–11,733", mid: "Strength / Dexterity / Intelligence +11,734–13,866", high: "Strength / Dexterity / Intelligence +13,867–16,000" },
+      { effect: "Vitality", label: "Vitality", dpsTier: "No points", supportTier: "No points", low: "Vitality +4,000–4,666", mid: "Vitality +4,667–5,333", high: "Vitality +5,334–6,000" },
       { effect: "Attack & Move Speed", label: "Attack & Move Speed", dpsTier: "No points", supportTier: "No points", low: "Atk./Move Speed +4%.", mid: "Atk./Move Speed +5%.", high: "Atk./Move Speed +6%." },
       { effect: "Party Member protection and recovery effect", label: "Party Member protection and recovery effect", dpsTier: "No points", supportTier: "No points", low: "Party Member protection and recovery effect +2.5%.", mid: "Party Member protection and recovery effect +3%.", high: "Party Member protection and recovery effect +3.5%." },
       { effect: "Combat HP Recovery", label: "Combat HP Recovery", dpsTier: "No points", supportTier: "No points", low: "Combat HP Recovery +100", mid: "Combat HP Recovery +130", high: "Combat HP Recovery +160" },
@@ -303,7 +332,37 @@
       support: braceletOptions.filter((option) => option.supportTier).map((option) => ({ ...option, tier: option.supportTier }))
     };
     const tierPoints = { "Tier 1": 7, "Tier 2+": 6, "Tier 2": 5, "Tier 3+": 4, "Tier 3": 3, "Tier 4": 2, "Tier 5": 1, "No points": 0 };
-    const rollMultipliers = { none: 1, high: 1, mid: 0.85, low: 0.7 };
+    const rollMultipliers = { high: 1, mid: 0.85, low: 0.7 };
+    const qualityColors = { low: "var(--tooltip-blue)", mid: "var(--tooltip-purple)", high: "var(--tooltip-orange)" };
+    const negativeNeutralNumberIndexes = {
+      "Longer cooldowns + increased Damage to Foes": [0]
+    };
+    const combatStatColorBands = [
+      { min: 61, max: 75, color: "var(--tooltip-green)" },
+      { min: 76, max: 90, color: "var(--tooltip-blue)" },
+      { min: 91, max: 105, color: "var(--tooltip-purple)" },
+      { min: 106, max: 120, color: "var(--tooltip-orange)" }
+    ];
+    const statValueColorBands = {
+      Crit: combatStatColorBands,
+      Specialization: combatStatColorBands,
+      Swiftness: combatStatColorBands,
+      Domination: combatStatColorBands,
+      Endurance: combatStatColorBands,
+      Expertise: combatStatColorBands,
+      "Strength / Dexterity / Intelligence": [
+        { min: 9600, max: 11199, color: "var(--tooltip-green)" },
+        { min: 11200, max: 12799, color: "var(--tooltip-blue)" },
+        { min: 12800, max: 14399, color: "var(--tooltip-purple)" },
+        { min: 14400, max: 16000, color: "var(--tooltip-orange)" }
+      ],
+      Vitality: [
+        { min: 4000, max: 4499, color: "var(--tooltip-green)" },
+        { min: 4500, max: 4999, color: "var(--tooltip-blue)" },
+        { min: 5000, max: 5499, color: "var(--tooltip-purple)" },
+        { min: 5500, max: 6000, color: "var(--tooltip-orange)" }
+      ]
+    };
     const type2Index = {
       3: { category: "basic", family: "mainStat", stat: "str" },
       4: { category: "basic", family: "mainStat", stat: "dex" },
@@ -360,6 +419,16 @@
     ];
     const template = document.getElementById("line-template");
     let currentRole = "dps";
+    let nextEffectPickerId = 0;
+    document.addEventListener("pointerdown", (event) => {
+      document.querySelectorAll(".effect-picker-menu:not([hidden])").forEach((menu) => {
+        const picker = menu.closest(".effect-picker");
+        if (!picker?.contains(event.target)) {
+          menu.hidden = true;
+          picker?.querySelector(".effect-picker-button")?.setAttribute("aria-expanded", "false");
+        }
+      });
+    });
     let ocrWorker = null;
     let ocrLibraryPromise = null;
     let previewUrl = null;
@@ -387,48 +456,170 @@
     const oauthStateKey = "bracelet-calculator.oauth-state";
     const oauthVerifierKey = "bracelet-calculator.oauth-verifier";
 
-    function effectKey({ tier, effect }) {
-      return `${tier}::${effect}`;
+    function selectedTooltip(role, value) {
+      if (!value) {
+        return { effect: null, quality: "none" };
+      }
+      for (const effect of roleEffects[role]) {
+        const quality = ["high", "mid", "low"].find((candidate) => effect[candidate] === value);
+        if (quality) {
+          return { effect, quality };
+        }
+      }
+      return { effect: null, quality: "none" };
     }
 
     function tooltipFor(option, quality) {
-      if (quality !== "none") {
-        return option[quality];
-      }
-      return `Low (Blue): ${option.low} | Mid (Purple): ${option.mid} | High (Orange): ${option.high}`;
+      return option[quality === "none" ? "mid" : quality];
     }
 
-    function addLine(selectedEffect = null, fromOcr = false, roll = "none", role = currentRole, fromLoadout = false) {
+    function tooltipChoices(role) {
+      return [...roleEffects[role]]
+        .sort((left, right) => left.low.localeCompare(right.low, undefined, { sensitivity: "base" }))
+        .flatMap((effect) =>
+          ["low", "mid", "high"].map((quality) => ({
+            effect,
+            text: tooltipFor(effect, quality),
+            quality
+          }))
+        );
+    }
+
+    function renderTooltip(container, effect, quality) {
+      container.replaceChildren();
+      if (!effect) {
+        return;
+      }
+      const text = tooltipFor(effect, quality);
+      const valueBands = statValueColorBands[effect.effect];
+      const numberPattern = /[+-]?[\d,]+(?:\.\d+)?%?/g;
+      const variantNumbers = ["low", "mid", "high"].map((variant) =>
+        [...effect[variant].matchAll(numberPattern)].map(([number]) => number)
+      );
+      const varyingIndexes = new Set();
+      const tokenCount = Math.max(...variantNumbers.map((numbers) => numbers.length), 0);
+      for (let index = 0; index < tokenCount; index += 1) {
+        if (new Set(variantNumbers.map((numbers) => numbers[index]).filter((number) => number !== undefined)).size > 1) {
+          varyingIndexes.add(index);
+        }
+      }
+      let previousIndex = 0;
+      let numberIndex = 0;
+      for (const match of text.matchAll(numberPattern)) {
+        const [number] = match;
+        const index = match.index;
+        container.append(document.createTextNode(text.slice(previousIndex, index)));
+        const numericValue = Number(number.replace(/[,%+]/g, ""));
+        const band = valueBands?.find(({ min, max }) => numericValue >= min && numericValue <= max);
+        const negativeNeutral = negativeNeutralNumberIndexes[effect.effect]?.includes(numberIndex);
+        const color = band?.color
+          || (varyingIndexes.has(numberIndex) ? qualityColors[quality] : negativeNeutral ? "var(--tooltip-negative-neutral)" : "var(--tooltip-neutral)");
+        const value = document.createElement("span");
+        value.style.color = color;
+        value.textContent = number;
+        container.append(value);
+        previousIndex = index + number.length;
+        numberIndex += 1;
+      }
+      container.append(document.createTextNode(text.slice(previousIndex)));
+    }
+
+    function addLine(selectedEffect = null, fromOcr = false, quality = "none", role = currentRole, fromLoadout = false) {
       const row = template.content.firstElementChild.cloneNode(true);
       const effectSelect = row.querySelector(".effect");
+      const effectButton = row.querySelector(".effect-picker-button");
+      const effectMenu = row.querySelector(".effect-picker-menu");
       const tierLabel = row.querySelector(".tier-label");
-      const rollSelect = row.querySelector(".roll");
-      roleEffects[role].forEach((item) => {
+      const fullTooltip = row.querySelector(".tooltip-full");
+      const qualities = ["high", "mid", "low"];
+      const choices = tooltipChoices(role);
+      const pickerId = `bracelet-options-${++nextEffectPickerId}`;
+      effectMenu.id = pickerId;
+      effectButton.setAttribute("aria-controls", pickerId);
+      choices.forEach(({ effect, text, quality }) => {
         const option = document.createElement("option");
-        option.value = effectKey(item);
-        option.textContent = tooltipFor(item, roll);
-        option.title = option.textContent;
+        option.value = text;
+        option.textContent = text;
+        option.title = text;
         effectSelect.append(option);
+
+        const choice = document.createElement("button");
+        choice.type = "button";
+        choice.className = "effect-picker-option";
+        choice.setAttribute("role", "option");
+        choice.setAttribute("aria-selected", "false");
+        renderTooltip(choice, effect, quality);
+        choice.addEventListener("click", () => {
+          effectSelect.value = text;
+          effectSelect.dispatchEvent(new Event("change", { bubbles: true }));
+          closePicker(true);
+        });
+        effectMenu.append(choice);
       });
       if (selectedEffect) {
-        effectSelect.value = effectKey(selectedEffect);
+        const selectedQuality = qualities.includes(quality) ? quality : "mid";
+        effectSelect.value = tooltipFor(selectedEffect, selectedQuality);
       }
+      const closePicker = (restoreFocus = false) => {
+        effectMenu.hidden = true;
+        effectButton.setAttribute("aria-expanded", "false");
+        if (restoreFocus) effectButton.focus();
+      };
+      const openPicker = () => {
+        effectMenu.hidden = false;
+        effectButton.setAttribute("aria-expanded", "true");
+        const selectedChoice = effectMenu.querySelector('[aria-selected="true"]') || effectMenu.querySelector(".effect-picker-option");
+        selectedChoice?.focus();
+      };
+      const moveChoiceFocus = (direction) => {
+        const choices = [...effectMenu.querySelectorAll(".effect-picker-option")];
+        const index = choices.indexOf(document.activeElement);
+        const nextIndex = index < 0
+          ? 0
+          : (index + direction + choices.length) % choices.length;
+        choices[nextIndex]?.focus();
+      };
+      const onPickerKeydown = (event) => {
+        if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) {
+          event.preventDefault();
+          if (effectMenu.hidden) openPicker();
+        }
+      };
+      const onMenuKeydown = (event) => {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          moveChoiceFocus(event.key === "ArrowDown" ? 1 : -1);
+        } else if (event.key === "Home" || event.key === "End") {
+          event.preventDefault();
+          const choices = effectMenu.querySelectorAll(".effect-picker-option");
+          choices[event.key === "Home" ? 0 : choices.length - 1]?.focus();
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          closePicker(true);
+        }
+      };
+      effectButton.addEventListener("click", () => {
+        if (effectMenu.hidden) openPicker();
+        else closePicker();
+      });
+      effectButton.addEventListener("keydown", onPickerKeydown);
+      effectMenu.addEventListener("keydown", onMenuKeydown);
       const updateTierLabel = () => {
-        const selected = roleEffects[role].find((item) => effectKey(item) === effectSelect.value);
+        const { effect: selected, quality } = selectedTooltip(role, effectSelect.value);
         tierLabel.textContent = selected?.tier || "—";
         tierLabel.classList.toggle("no-points", selected?.tier === "No points");
         tierLabel.setAttribute("aria-label", selected ? `${selected.tier} usefulness tier` : "No tier selected");
-      };
-      const updateOptionTooltips = () => {
-        roleEffects[role].forEach((item) => {
-          const option = [...effectSelect.options].find((candidate) => candidate.value === effectKey(item));
-          option.textContent = tooltipFor(item, rollSelect.value);
-          option.title = option.textContent;
+        renderTooltip(fullTooltip, selected, quality);
+        if (selected) renderTooltip(effectButton, selected, quality);
+        else effectButton.textContent = "Select a bracelet line…";
+        effectButton.setAttribute("aria-label", selected ? tooltipFor(selected, quality) : "Select a bracelet line");
+        effectMenu.querySelectorAll(".effect-picker-option").forEach((choice, index) => {
+          choice.setAttribute("aria-selected", String(choices[index].text === effectSelect.value));
         });
+        fullTooltip.hidden = !selected;
+        effectButton.title = selected ? tooltipFor(selected, quality) : "";
       };
       updateTierLabel();
-      rollSelect.value = roll;
-      updateOptionTooltips();
       if (fromOcr) {
         row.dataset.ocr = "true";
       }
@@ -439,17 +630,12 @@
         row.remove();
         update();
       });
-      row.querySelectorAll("select").forEach((select) => select.addEventListener("change", () => {
+      effectSelect.addEventListener("change", () => {
         delete row.dataset.ocr;
         delete row.dataset.loadout;
-        if (select === effectSelect) {
-          updateTierLabel();
-        }
-        if (select === rollSelect) {
-          updateOptionTooltips();
-        }
+        updateTierLabel();
         update();
-      }));
+      });
       document.getElementById(`${role}-line-list`).append(row);
       if (role === currentRole) {
         update();
@@ -476,8 +662,7 @@
       return Object.fromEntries(["dps", "support"].map((role) => [
         role,
         [...document.getElementById(`${role}-line-list`).querySelectorAll(".line-row")].map((row) => ({
-          effectKey: row.querySelector(".effect").value,
-          roll: row.querySelector(".roll").value,
+          effectValue: row.querySelector(".effect").value,
           fromOcr: row.dataset.ocr === "true",
           fromLoadout: row.dataset.loadout === "true"
         }))
@@ -497,8 +682,8 @@
           const lineList = document.getElementById(`${role}-line-list`);
           lineList.replaceChildren();
           (characterLineStates.get(character.key)?.[role] || []).forEach((savedLine) => {
-            const option = roleEffects[role].find((item) => effectKey(item) === savedLine.effectKey) || null;
-            addLine(option, savedLine.fromOcr, savedLine.roll, role, savedLine.fromLoadout);
+            const { effect, quality } = selectedTooltip(role, savedLine.effectValue);
+            addLine(effect, savedLine.fromOcr, quality, role, savedLine.fromLoadout);
           });
         });
       } finally {
@@ -510,23 +695,22 @@
     function scoreForRole(role) {
       const lineList = document.getElementById(`${role}-line-list`);
       const values = [...lineList.querySelectorAll(".line-row")].map((row) => {
-        const selected = roleEffects[role].find((item) => effectKey(item) === row.querySelector(".effect").value);
-        const multiplier = rollMultipliers[row.querySelector(".roll").value];
-        return selected ? tierPoints[selected.tier] * multiplier : Number.NaN;
+        const { effect, quality } = selectedTooltip(role, row.querySelector(".effect").value);
+        const multiplier = rollMultipliers[quality];
+        return effect ? tierPoints[effect.tier] * multiplier : Number.NaN;
       }).filter(Number.isFinite).sort((a, b) => b - a);
       const counted = values.slice(0, 5);
       return { lineCount: counted.length, score: counted.reduce((sum, value) => sum + value, 0) };
     }
 
     function update() {
-      const grades = ["dps", "support"].flatMap((role) => {
-        const { lineCount, score } = scoreForRole(role);
-        if (lineCount === 0) {
-          return [];
-        }
-        return [calculateGrade(role === "dps" ? 33 : 31, score)];
-      });
-      document.getElementById("grade").textContent = grades.length ? `G${Math.min(...grades)}` : "—";
+      const { lineCount, score } = scoreForRole(currentRole);
+      const roleLabel = currentRole === "dps" ? "DPS" : "Support";
+      document.getElementById("result-heading").textContent = `${roleLabel} grade`;
+      document.getElementById("grade-role").textContent = `${roleLabel} bracelet · current tab only`;
+      document.getElementById("grade").textContent = lineCount
+        ? `G${calculateGrade(currentRole === "dps" ? 33 : 31, score)}`
+        : "—";
       persistActiveCharacterLines();
     }
 
@@ -671,12 +855,11 @@
       return matches.length === 1 ? matches[0] : "none";
     }
 
-    function tenBandInfo(value, min, max) {
-      if (value < min || value > max) {
-        return { band: null, quality: "none" };
-      }
-      const band = Math.min(9, Math.floor(((value - min) / (max - min)) * 10)) + 1;
-      return { band, quality: band <= 3 ? "low" : band <= 7 ? "mid" : "high" };
+    function threeBandQuality(value, min, lowMax, midMax, max) {
+      if (value < min || value > max) return "none";
+      if (value <= lowMax) return "low";
+      if (value <= midMax) return "mid";
+      return "high";
     }
 
     function traitQuality(value) {
@@ -728,14 +911,10 @@
 
         if (mapping.family === "mainStat") {
           result.effect = "Strength / Dexterity / Intelligence";
-          const grade = tenBandInfo(value, 9600, 16000);
-          result.gradeBand = grade.band;
-          result.quality = grade.quality;
+          result.quality = threeBandQuality(value, 9600, 11733, 13866, 16000);
         } else if (mapping.family === "vitality") {
           result.effect = "Vitality";
-          const grade = tenBandInfo(value, 4000, 6000);
-          result.gradeBand = grade.band;
-          result.quality = grade.quality;
+          result.quality = threeBandQuality(value, 4000, 4666, 5333, 6000);
         } else {
           const traitEffects = {
             crit: "Crit",
@@ -808,7 +987,7 @@
       ["dps", "support"].forEach((role) => {
         const lineList = document.getElementById(`${role}-line-list`);
         lineList.querySelectorAll(".line-row").forEach((row) => {
-          if (row.dataset.loadout === "true" || (role === "dps" && !row.querySelector(".effect").value)) {
+          if (row.dataset.loadout === "true" || !row.querySelector(".effect").value) {
             row.remove();
           }
         });
@@ -999,7 +1178,11 @@
       const loadout = {
         bracelet,
         decodedStats,
-        result: { id: bracelet.id, data: bracelet.data, decodedStats }
+        result: {
+          id: bracelet.id,
+          data: bracelet.data,
+          decodedStats: decodedStats.map(({ quality, gradeDigit, ...stat }) => stat)
+        }
       };
       characterLoadouts.set(character.key, loadout);
       const imported = importBraceletStats(decodedStats);
@@ -1008,7 +1191,7 @@
       const notOnRoleList = imported.dps.omitted + imported.support.omitted;
       const notes = [];
       if (unknownCount) notes.push(`${unknownCount} stat(s) could not be decoded`);
-      if (unknownQualityCount) notes.push(`${unknownQualityCount} line(s) have unknown roll quality; review them`);
+      if (unknownQualityCount) notes.push(`${unknownQualityCount} line(s) have an unrecognized tooltip value; review them`);
       if (notOnRoleList) notes.push(`${notOnRoleList} stat/role combination(s) are not on a role list`);
       setCharacterStatus(
         `Loaded ${character.name}'s bracelet ${bracelet.id ?? "(no ID)"} (${character.region}; roster has ${activeRosterCharacters.length} characters)${notes.length ? `. ${notes.join("; ")}.` : "."}`
@@ -1350,10 +1533,6 @@
       return braceletOptions.find((option) => option.effect === effect)?.label || effect;
     }
 
-    function qualityLabel(quality) {
-      return quality === "none" ? "unknown roll" : `${quality[0].toUpperCase()}${quality.slice(1)}`;
-    }
-
     function addComparisonDetail(text) {
       const item = document.createElement("li");
       item.textContent = text;
@@ -1388,32 +1567,32 @@
       } else {
         const comparison = compareBraceletLines(latestScreenshotLines, loadout.decodedStats);
         addComparisonDetail(
-          `${comparison.exact.length} matching line(s), ${comparison.changed.length} roll difference(s), `
+          `${comparison.exact.length} matching line(s), ${comparison.changed.length} tooltip value difference(s), `
           + `${comparison.screenshotOnly.length} screenshot-only, ${comparison.equippedOnly.length} equipped-only.`
         );
         if (comparison.exact.length) {
-          addComparisonDetail(`Same effect and roll: ${comparison.exact.map(({ screenshot }) =>
-            `${effectLabel(screenshot.effect)} (${qualityLabel(screenshot.quality)})`
+          addComparisonDetail(`Same effect and tooltip value: ${comparison.exact.map(({ screenshot }) =>
+            effectLabel(screenshot.effect)
           ).join("; ")}`);
         }
         if (comparison.unverified.length) {
-          addComparisonDetail(`Same effect; roll unverified: ${comparison.unverified.map(({ screenshot, equipped }) =>
-            `${effectLabel(screenshot.effect)} (screenshot ${qualityLabel(screenshot.quality)}, equipped ${qualityLabel(equipped.quality)})`
+          addComparisonDetail(`Same effect; tooltip value unverified: ${comparison.unverified.map(({ screenshot }) =>
+            effectLabel(screenshot.effect)
           ).join("; ")}`);
         }
         if (comparison.changed.length) {
-          addComparisonDetail(`Roll differs: ${comparison.changed.map(({ screenshot, equipped }) =>
-            `${effectLabel(screenshot.effect)} (screenshot ${qualityLabel(screenshot.quality)}, equipped ${qualityLabel(equipped.quality)})`
+          addComparisonDetail(`Tooltip value differs: ${comparison.changed.map(({ screenshot }) =>
+            effectLabel(screenshot.effect)
           ).join("; ")}`);
         }
         if (comparison.screenshotOnly.length) {
           addComparisonDetail(`Only in screenshot: ${comparison.screenshotOnly.map((line) =>
-            `${effectLabel(line.effect)} (${qualityLabel(line.quality)})`
+            effectLabel(line.effect)
           ).join("; ")}`);
         }
         if (comparison.equippedOnly.length) {
           addComparisonDetail(`Only equipped: ${comparison.equippedOnly.map((line) =>
-            `${effectLabel(line.effect)} (${qualityLabel(line.quality)})`
+            effectLabel(line.effect)
           ).join("; ")}`);
         }
       }
@@ -1489,7 +1668,7 @@
       matchStatus.hidden = false;
       matchStatus.textContent = `${results.map(({ role, matched }) =>
         `${role === "dps" ? "DPS" : "Support"}: ${matched.length} matched`
-      ).join(" · ")}. Review the selected effects and rolls in both tabs.`;
+      ).join(" · ")}. Review the selected tooltip values in both tabs.`;
       const unmatchedList = document.getElementById("ocr-unmatched");
       unmatchedList.replaceChildren();
       results.forEach(({ role, unmatched }) => unmatched.forEach((line) => {
