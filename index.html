@@ -94,6 +94,9 @@
     .character-field input { width: 100%; min-height: 43px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: #141721; }
     .character-field input:focus-visible { border-color: var(--gold); }
     .character-status { margin: 12px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.5; }
+    .roster-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
+    .roster-tabs[hidden] { display: none; }
+    .roster-tabs .tab { flex: 0 1 auto; min-width: 115px; padding: 8px 12px; }
     .character-data { margin-top: 12px; }
     .character-data pre { max-height: 360px; overflow: auto; margin: 0; color: var(--muted); font: .76rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
     .character-data .details-content { padding-top: 0; }
@@ -110,6 +113,9 @@
     .ocr-readout summary { padding: 8px 0; }
     .ocr-readout pre { max-height: 180px; overflow: auto; margin: 5px 0 0; color: var(--muted); font: .78rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; }
     .ocr-unmatched { margin: 7px 0 0; padding-left: 20px; color: var(--red); font-size: .8rem; line-height: 1.5; }
+    .ocr-comparison { margin-top: 13px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 9px; background: #171923; }
+    .comparison-heading { margin: 0; color: var(--gold-bright); font-size: .82rem; font-weight: 750; }
+    .comparison-details { display: grid; gap: 5px; margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: .78rem; line-height: 1.45; }
 
     .results { grid-column: 1; grid-row: 1; overflow: hidden; }
     .result-top { display: flex; min-height: 145px; flex-direction: column; justify-content: center; padding: 16px 14px; text-align: center; background: radial-gradient(ellipse at 50% -30%, #604c36, transparent 80%); }
@@ -144,7 +150,7 @@
       <div class="card-heading">
         <div>
           <h2 id="character-heading">Load a character's bracelet</h2>
-          <div class="subtle">After signing in from the top bar, enter a character name and region.</div>
+          <div class="subtle">After signing in, enter a character name and region to load that character's roster.</div>
         </div>
       </div>
       <form class="character-form" id="character-form">
@@ -159,9 +165,10 @@
             <option value="CE">CE</option>
           </select>
         </label>
-        <button class="button" id="load-character" type="submit" disabled>Load loadout</button>
+        <button class="button" id="load-character" type="submit" disabled>Load roster</button>
       </form>
-      <p class="character-status" id="character-status" role="status">Sign in with the button in the top navigation. The app requests loadouts access; your character must be in your linked, visible roster.</p>
+      <p class="character-status" id="character-status" role="status">Sign in with the button in the top navigation. The app requests roster and loadouts access; hidden characters are unavailable.</p>
+      <div class="roster-tabs" id="roster-tabs" role="tablist" aria-label="Roster characters" hidden></div>
       <details class="character-data" id="character-data" hidden>
         <summary>Review extracted bracelet data</summary>
         <div class="details-content">
@@ -206,8 +213,12 @@
         </div>
         <button class="paste-target" id="paste-target" type="button">Click here, then press Ctrl+V to paste a copied image</button>
         <img class="ocr-preview" id="ocr-preview" alt="Selected bracelet screenshot" hidden>
-        <p class="ocr-status" id="ocr-status" role="status">You can also press Ctrl+V anywhere on this page. Matching lines are added to both tabs; manually entered lines are kept. OCR runs in your browser; the image is not uploaded. The OCR engine and English language data download from a CDN the first time you paste.</p>
+        <p class="ocr-status" id="ocr-status" role="status">You can also press Ctrl+V anywhere on this page. Matching lines are added to both tabs and compared with the selected character's equipped bracelet. Manually entered lines are kept. OCR runs in your browser; the image is not uploaded.</p>
         <div id="ocr-match-status" class="ocr-status" hidden></div>
+        <div class="ocr-comparison" id="ocr-comparison" role="status" hidden>
+          <p class="comparison-heading" id="comparison-heading"></p>
+          <ul class="comparison-details" id="comparison-details"></ul>
+        </div>
         <ul class="ocr-unmatched" id="ocr-unmatched" hidden></ul>
         <details class="ocr-readout" id="ocr-readout" hidden>
           <summary>Review recognized text</summary>
@@ -352,6 +363,14 @@
     let ocrWorker = null;
     let ocrLibraryPromise = null;
     let previewUrl = null;
+    let activeRosterCharacters = [];
+    let activeCharacter = null;
+    const characterLineStates = new Map();
+    const characterLoadouts = new Map();
+    let latestScreenshotLines = [];
+    let latestScreenshotUnmatched = [];
+    let hasScreenshotScan = false;
+    let restoringCharacter = false;
     const oauthOrigin = "https://lostark.bible";
     const localOAuthConfig = {
       clientId: "3whkuyqjh5nuktilncbc4sugoq",
@@ -453,6 +472,41 @@
       return Math.max(1, Math.min(21, Math.round((max - score) * 1.45) + 1));
     }
 
+    function captureCharacterLines() {
+      return Object.fromEntries(["dps", "support"].map((role) => [
+        role,
+        [...document.getElementById(`${role}-line-list`).querySelectorAll(".line-row")].map((row) => ({
+          effectKey: row.querySelector(".effect").value,
+          roll: row.querySelector(".roll").value,
+          fromOcr: row.dataset.ocr === "true",
+          fromLoadout: row.dataset.loadout === "true"
+        }))
+      ]));
+    }
+
+    function persistActiveCharacterLines() {
+      if (activeCharacter && !restoringCharacter) {
+        characterLineStates.set(activeCharacter.key, captureCharacterLines());
+      }
+    }
+
+    function restoreCharacterLines(character) {
+      restoringCharacter = true;
+      try {
+        ["dps", "support"].forEach((role) => {
+          const lineList = document.getElementById(`${role}-line-list`);
+          lineList.replaceChildren();
+          (characterLineStates.get(character.key)?.[role] || []).forEach((savedLine) => {
+            const option = roleEffects[role].find((item) => effectKey(item) === savedLine.effectKey) || null;
+            addLine(option, savedLine.fromOcr, savedLine.roll, role, savedLine.fromLoadout);
+          });
+        });
+      } finally {
+        restoringCharacter = false;
+      }
+      update();
+    }
+
     function scoreForRole(role) {
       const lineList = document.getElementById(`${role}-line-list`);
       const values = [...lineList.querySelectorAll(".line-row")].map((row) => {
@@ -473,6 +527,7 @@
         return [calculateGrade(role === "dps" ? 33 : 31, score)];
       });
       document.getElementById("grade").textContent = grades.length ? `G${Math.min(...grades)}` : "—";
+      persistActiveCharacterLines();
     }
 
     function setCharacterStatus(message, isError = false) {
@@ -503,7 +558,7 @@
       authButton.disabled = !token && !oauthConfig.clientId;
       if (announceConnection) {
         if (token) {
-          setCharacterStatus("Account connected. Enter a character name and region to retrieve its recorded loadouts.");
+          setCharacterStatus("Account connected. Enter a character name and region to load its roster and equipped bracelet.");
         } else if (!oauthConfig.clientId) {
           setCharacterStatus(`Set the production client ID after registering ${oauthConfig.redirectUri} as its redirect URI.`);
         } else {
@@ -539,7 +594,7 @@
         client_id: oauthConfig.clientId,
         redirect_uri: oauthConfig.redirectUri,
         response_type: "code",
-        scope: "loadouts",
+        scope: "loadouts rosters",
         state,
         code_challenge: base64Url(new Uint8Array(challengeBytes)),
         code_challenge_method: "S256"
@@ -554,9 +609,17 @@
       ["dps", "support"].forEach((role) => {
         document.querySelectorAll(`#${role}-line-list .line-row[data-loadout='true']`).forEach((row) => row.remove());
       });
+      activeRosterCharacters = [];
+      activeCharacter = null;
+      characterLineStates.clear();
+      characterLoadouts.clear();
+      const rosterTabs = document.getElementById("roster-tabs");
+      rosterTabs.replaceChildren();
+      rosterTabs.hidden = true;
       document.getElementById("character-name").value = "";
       document.getElementById("character-data").hidden = true;
       document.getElementById("character-json").textContent = "";
+      renderBraceletComparison();
       update();
     }
 
@@ -811,14 +874,191 @@
       }
       sessionStorage.setItem(oauthTokenKey, JSON.stringify({
         accessToken: tokenResponse.access_token,
+        scope: tokenResponse.scope || "",
         expiresAt: Date.now() + tokenResponse.expires_in * 1000
       }));
       updateCharacterControls(true);
     }
 
+    function regionCode(value, fallback = null) {
+      const raw = typeof value === "string" ? value : value?.code ?? value?.id ?? value?.name;
+      const code = String(raw ?? "").trim().toUpperCase();
+      return ["NA", "CE"].includes(code) ? code : fallback;
+    }
+
+    function rosterGroupsFrom(payload, fallbackRegion) {
+      const source = Array.isArray(payload)
+        ? payload
+        : payload?.rosters ?? payload?.data?.rosters ?? payload?.data ?? (payload?.characters ? [payload] : []);
+      const rosterItems = Array.isArray(source)
+        ? source.flatMap((item) => Array.isArray(item) ? item : [item])
+        : source && typeof source === "object" ? Object.values(source) : [];
+      const groups = rosterItems.flatMap((roster) => {
+        if (!roster || typeof roster !== "object") {
+          return [];
+        }
+        const rosterRegion = regionCode(roster.region ?? roster.regionId ?? roster.region_id, fallbackRegion);
+        const rawCharacters = roster.characters ?? roster.members ?? roster.characterList;
+        const characters = Array.isArray(rawCharacters)
+          ? rawCharacters
+          : rawCharacters && typeof rawCharacters === "object" ? Object.values(rawCharacters) : [];
+        const entries = characters.length ? characters : (roster.name || roster.characterName) ? [roster] : [];
+        const unique = new Map();
+        entries.forEach((entry) => {
+          const rawName = typeof entry === "string"
+            ? entry
+            : entry?.name ?? entry?.characterName ?? entry?.character_name
+              ?? (typeof entry?.character === "string" ? entry.character : entry?.character?.name);
+          if (typeof rawName !== "string" || !rawName.trim()) {
+            return;
+          }
+          const name = rawName.trim();
+          const region = regionCode(entry?.region ?? entry?.regionId ?? entry?.region_id, rosterRegion);
+          const key = `${region}:${name.toLocaleLowerCase()}`;
+          if (!unique.has(key)) {
+            const classValue = entry?.className ?? entry?.class_name ?? entry?.class;
+            unique.set(key, {
+              key,
+              name,
+              region,
+              className: typeof classValue === "string" ? classValue : classValue?.name || "",
+              itemLevel: entry?.itemLevel ?? entry?.item_level ?? entry?.gearScore ?? null
+            });
+          }
+        });
+        return unique.size ? [{ region: rosterRegion, characters: [...unique.values()] }] : [];
+      });
+      if (groups.length === 0) {
+        throw new Error("The roster response contained no recognizable characters.");
+      }
+      return groups;
+    }
+
+    function renderRosterTabs() {
+      const tabs = document.getElementById("roster-tabs");
+      tabs.replaceChildren();
+      activeRosterCharacters.forEach((character) => {
+        const button = document.createElement("button");
+        button.className = "tab";
+        button.type = "button";
+        button.setAttribute("role", "tab");
+        button.setAttribute("aria-selected", String(activeCharacter?.key === character.key));
+        button.setAttribute("aria-controls", "character-data");
+        button.textContent = character.name;
+        button.title = [character.className, character.itemLevel ? `Item level ${character.itemLevel}` : ""]
+          .filter(Boolean).join(" · ") || `${character.name} (${character.region})`;
+        button.addEventListener("click", () => selectRosterCharacter(character));
+        tabs.append(button);
+      });
+      tabs.hidden = activeRosterCharacters.length === 0;
+    }
+
+    function setRosterTabsDisabled(disabled) {
+      document.querySelectorAll("#roster-tabs button").forEach((button) => {
+        button.disabled = disabled;
+      });
+    }
+
+    function displayCharacterLoadout(loadout) {
+      document.getElementById("character-json").textContent = JSON.stringify(loadout.result, null, 2);
+      document.getElementById("character-data").hidden = false;
+    }
+
+    async function fetchCharacterBracelet(character) {
+      const token = readOAuthToken();
+      if (!token) {
+        throw new Error("Connect your lostark.bible account before loading a character.");
+      }
+      const url = new URL(`/api/oauth/loadouts/${encodeURIComponent(character.name)}`, oauthOrigin);
+      url.searchParams.set("region", character.region);
+      const response = await fetch(url, {
+        headers: { Authorization: `Bearer ${token.accessToken}` }
+      });
+      if (!response.ok) {
+        const errorMessage = await responseError(response);
+        if (response.status === 401) {
+          sessionStorage.removeItem(oauthTokenKey);
+          updateCharacterControls();
+        }
+        if (response.status === 403) {
+          throw new Error(`Loadout access was denied: ${errorMessage}. Log out, then log back in to approve access.`);
+        }
+        throw new Error(`Could not load ${character.name}'s bracelet: ${errorMessage}`);
+      }
+      const payload = await response.json();
+      const bracelet = extractRaidBracelet(payload);
+      const decodedStats = bracelet.data.stats.map((stat) => {
+        const decoded = decodeBraceletStat(stat);
+        const option = braceletOptions.find((item) => item.effect === decoded.effect);
+        return {
+          ...decoded,
+          dpsTier: option?.dpsTier || "Not on list",
+          supportTier: option?.supportTier || "Not on list"
+        };
+      });
+      const loadout = {
+        bracelet,
+        decodedStats,
+        result: { id: bracelet.id, data: bracelet.data, decodedStats }
+      };
+      characterLoadouts.set(character.key, loadout);
+      const imported = importBraceletStats(decodedStats);
+      const unknownCount = decodedStats.filter((stat) => !stat.effect).length;
+      const unknownQualityCount = decodedStats.filter((stat) => stat.effect && stat.quality === "none").length;
+      const notOnRoleList = imported.dps.omitted + imported.support.omitted;
+      const notes = [];
+      if (unknownCount) notes.push(`${unknownCount} stat(s) could not be decoded`);
+      if (unknownQualityCount) notes.push(`${unknownQualityCount} line(s) have unknown roll quality; review them`);
+      if (notOnRoleList) notes.push(`${notOnRoleList} stat/role combination(s) are not on a role list`);
+      setCharacterStatus(
+        `Loaded ${character.name}'s bracelet ${bracelet.id ?? "(no ID)"} (${character.region}; roster has ${activeRosterCharacters.length} characters)${notes.length ? `. ${notes.join("; ")}.` : "."}`
+      );
+      return loadout;
+    }
+
+    async function selectRosterCharacter(character, initialLines = null) {
+      if (activeCharacter) {
+        persistActiveCharacterLines();
+      } else if (initialLines && !characterLineStates.has(character.key)) {
+        characterLineStates.set(character.key, initialLines);
+      }
+      activeCharacter = character;
+      document.getElementById("character-name").value = character.name;
+      document.getElementById("character-region").value = character.region;
+      renderRosterTabs();
+      restoreCharacterLines(character);
+
+      const cachedLoadout = characterLoadouts.get(character.key);
+      if (cachedLoadout) {
+        displayCharacterLoadout(cachedLoadout);
+        setCharacterStatus(`Showing ${character.name}'s equipped bracelet (${character.region}); roster has ${activeRosterCharacters.length} characters.`);
+        renderBraceletComparison();
+        return;
+      }
+
+      document.getElementById("character-data").hidden = true;
+      document.getElementById("character-json").textContent = "";
+      renderBraceletComparison();
+      setCharacterStatus(`Loading ${character.name}'s equipped bracelet…`);
+      document.getElementById("load-character").disabled = true;
+      setRosterTabsDisabled(true);
+      try {
+        const loadout = await fetchCharacterBracelet(character);
+        displayCharacterLoadout(loadout);
+        renderBraceletComparison();
+      } catch (error) {
+        setCharacterStatus(error.message, true);
+        renderBraceletComparison(error.message);
+      } finally {
+        setRosterTabsDisabled(false);
+        updateCharacterControls();
+      }
+    }
+
     async function loadCharacterLoadout(event) {
       event.preventDefault();
       const characterName = document.getElementById("character-name").value.trim();
+      const region = document.getElementById("character-region").value;
       if (!characterName) {
         setCharacterStatus("Enter a character name.", true);
         return;
@@ -826,18 +1066,15 @@
       const token = readOAuthToken();
       if (!token) {
         updateCharacterControls();
-        setCharacterStatus("Connect your lostark.bible account before loading a character.", true);
+        setCharacterStatus("Connect your lostark.bible account before loading a roster.", true);
         return;
       }
 
       const button = document.getElementById("load-character");
       button.disabled = true;
-      setCharacterStatus(`Loading ${characterName}'s recorded loadouts…`);
+      setCharacterStatus(`Loading ${characterName}'s roster…`);
       try {
-        const region = document.getElementById("character-region").value;
-        const url = new URL(`/api/oauth/loadouts/${encodeURIComponent(characterName)}`, oauthOrigin);
-        url.searchParams.set("region", region);
-        const response = await fetch(url, {
+        const response = await fetch(new URL("/api/oauth/rosters", oauthOrigin), {
           headers: { Authorization: `Bearer ${token.accessToken}` }
         });
         if (!response.ok) {
@@ -846,37 +1083,25 @@
             sessionStorage.removeItem(oauthTokenKey);
             updateCharacterControls();
           }
-          throw new Error(`Could not load character: ${errorMessage}`);
+          if (response.status === 403) {
+            throw new Error(`Roster access was denied: ${errorMessage}. Log out, then log back in to approve roster access.`);
+          }
+          throw new Error(`Could not load the roster: ${errorMessage}`);
         }
-        const loadoutResponse = await response.json();
-        const bracelet = extractRaidBracelet(loadoutResponse);
-        const decodedStats = bracelet.data.stats.map((stat) => {
-          const decoded = decodeBraceletStat(stat);
-          const option = braceletOptions.find((item) => item.effect === decoded.effect);
-          return {
-            ...decoded,
-            dpsTier: option?.dpsTier || "Not on list",
-            supportTier: option?.supportTier || "Not on list"
-          };
-        });
-        const imported = importBraceletStats(decodedStats);
-        const unknownCount = decodedStats.filter((stat) => !stat.effect).length;
-        const unknownQualityCount = decodedStats.filter((stat) => stat.effect && stat.quality === "none").length;
-        const notOnRoleList = imported.dps.omitted + imported.support.omitted;
-        const result = {
-          id: bracelet.id,
-          data: bracelet.data,
-          decodedStats
-        };
-        document.getElementById("character-json").textContent = JSON.stringify(result, null, 2);
-        document.getElementById("character-data").hidden = false;
-        const notes = [];
-        if (unknownCount) notes.push(`${unknownCount} stat(s) could not be decoded`);
-        if (unknownQualityCount) notes.push(`${unknownQualityCount} line(s) have unknown roll quality; review them`);
-        if (notOnRoleList) notes.push(`${notOnRoleList} stat/role combination(s) are not on a role list`);
-        setCharacterStatus(
-          `Loaded bracelet ${bracelet.id ?? "(no ID)"} from ${characterName} (${region}); imported ${imported.dps.added} DPS and ${imported.support.added} Support lines.${notes.length ? ` ${notes.join("; ")}.` : ""}`
+        const groups = rosterGroupsFrom(await response.json(), region);
+        const matchingGroup = groups.find((group) =>
+          group.region === region
+          && group.characters.some((character) => character.name.toLocaleLowerCase() === characterName.toLocaleLowerCase())
         );
+        if (!matchingGroup) {
+          throw new Error(`${characterName} was not found in your visible ${region} roster.`);
+        }
+        const target = matchingGroup.characters.find((character) =>
+          character.name.toLocaleLowerCase() === characterName.toLocaleLowerCase()
+        );
+        activeRosterCharacters = matchingGroup.characters;
+        const initialLines = activeCharacter ? null : captureCharacterLines();
+        await selectRosterCharacter(target, initialLines);
       } catch (error) {
         setCharacterStatus(error.message, true);
       } finally {
@@ -1091,6 +1316,116 @@
       return combined;
     }
 
+    function compareBraceletLines(screenshotLines, equippedStats) {
+      const equipped = equippedStats.filter((stat) => stat.effect).map((stat) => ({ ...stat }));
+      const comparison = { exact: [], unverified: [], changed: [], screenshotOnly: [] };
+      screenshotLines.forEach((screenshotLine) => {
+        const sameRollIndex = equipped.findIndex((equippedLine) =>
+          equippedLine.effect === screenshotLine.effect
+          && equippedLine.quality !== "none"
+          && screenshotLine.quality !== "none"
+          && equippedLine.quality === screenshotLine.quality
+        );
+        if (sameRollIndex >= 0) {
+          comparison.exact.push({ screenshot: screenshotLine, equipped: equipped.splice(sameRollIndex, 1)[0] });
+          return;
+        }
+        const sameEffectIndex = equipped.findIndex((equippedLine) => equippedLine.effect === screenshotLine.effect);
+        if (sameEffectIndex < 0) {
+          comparison.screenshotOnly.push(screenshotLine);
+          return;
+        }
+        const equippedLine = equipped.splice(sameEffectIndex, 1)[0];
+        if (equippedLine.quality === "none" || screenshotLine.quality === "none") {
+          comparison.unverified.push({ screenshot: screenshotLine, equipped: equippedLine });
+        } else {
+          comparison.changed.push({ screenshot: screenshotLine, equipped: equippedLine });
+        }
+      });
+      comparison.equippedOnly = equipped;
+      return comparison;
+    }
+
+    function effectLabel(effect) {
+      return braceletOptions.find((option) => option.effect === effect)?.label || effect;
+    }
+
+    function qualityLabel(quality) {
+      return quality === "none" ? "unknown roll" : `${quality[0].toUpperCase()}${quality.slice(1)}`;
+    }
+
+    function addComparisonDetail(text) {
+      const item = document.createElement("li");
+      item.textContent = text;
+      document.getElementById("comparison-details").append(item);
+    }
+
+    function renderBraceletComparison(loadoutError = "") {
+      const panel = document.getElementById("ocr-comparison");
+      const heading = document.getElementById("comparison-heading");
+      const details = document.getElementById("comparison-details");
+      details.replaceChildren();
+      if (!hasScreenshotScan) {
+        panel.hidden = true;
+        return;
+      }
+      panel.hidden = false;
+      if (!activeCharacter) {
+        heading.textContent = "Screenshot ready to compare";
+        addComparisonDetail("Load a roster character to compare recognized lines with its equipped bracelet.");
+        return;
+      }
+      heading.textContent = `Screenshot vs ${activeCharacter.name}'s equipped bracelet`;
+      const loadout = characterLoadouts.get(activeCharacter.key);
+      if (!loadout) {
+        addComparisonDetail(loadoutError
+          ? `Could not compare: ${loadoutError}`
+          : "Waiting for this character's equipped bracelet to load.");
+        return;
+      }
+      if (latestScreenshotLines.length === 0) {
+        addComparisonDetail("No bracelet lines were confidently recognized in the screenshot.");
+      } else {
+        const comparison = compareBraceletLines(latestScreenshotLines, loadout.decodedStats);
+        addComparisonDetail(
+          `${comparison.exact.length} matching line(s), ${comparison.changed.length} roll difference(s), `
+          + `${comparison.screenshotOnly.length} screenshot-only, ${comparison.equippedOnly.length} equipped-only.`
+        );
+        if (comparison.exact.length) {
+          addComparisonDetail(`Same effect and roll: ${comparison.exact.map(({ screenshot }) =>
+            `${effectLabel(screenshot.effect)} (${qualityLabel(screenshot.quality)})`
+          ).join("; ")}`);
+        }
+        if (comparison.unverified.length) {
+          addComparisonDetail(`Same effect; roll unverified: ${comparison.unverified.map(({ screenshot, equipped }) =>
+            `${effectLabel(screenshot.effect)} (screenshot ${qualityLabel(screenshot.quality)}, equipped ${qualityLabel(equipped.quality)})`
+          ).join("; ")}`);
+        }
+        if (comparison.changed.length) {
+          addComparisonDetail(`Roll differs: ${comparison.changed.map(({ screenshot, equipped }) =>
+            `${effectLabel(screenshot.effect)} (screenshot ${qualityLabel(screenshot.quality)}, equipped ${qualityLabel(equipped.quality)})`
+          ).join("; ")}`);
+        }
+        if (comparison.screenshotOnly.length) {
+          addComparisonDetail(`Only in screenshot: ${comparison.screenshotOnly.map((line) =>
+            `${effectLabel(line.effect)} (${qualityLabel(line.quality)})`
+          ).join("; ")}`);
+        }
+        if (comparison.equippedOnly.length) {
+          addComparisonDetail(`Only equipped: ${comparison.equippedOnly.map((line) =>
+            `${effectLabel(line.effect)} (${qualityLabel(line.quality)})`
+          ).join("; ")}`);
+        }
+      }
+      if (latestScreenshotUnmatched.length) {
+        addComparisonDetail(`${latestScreenshotUnmatched.length} screenshot text line(s) could not be matched automatically.`);
+      }
+      const undecodedCount = loadout.decodedStats.filter((stat) => !stat.effect).length;
+      if (undecodedCount) {
+        addComparisonDetail(`${undecodedCount} equipped stat(s) could not be decoded and were excluded.`);
+      }
+    }
+
     function applyOcrText(text) {
       const lines = combineOcrLines(text.split(/\r?\n/).map((line) => line.trim()).filter((line) =>
         line && /[a-z]/i.test(line) && !/^(bracelet\s+)?bonus$/i.test(line)
@@ -1103,7 +1438,7 @@
         const unmatched = [];
         let pairedAllyEnhancementIndex = null;
         let shieldedDamageIndex = null;
-        lines.forEach((line) => {
+        lines.forEach((line, lineIndex) => {
           const normalizedLine = line.toLowerCase();
           if (/this effect is limited|single application per party|does not apply to|effects with no duration/.test(normalizedLine)) {
             return;
@@ -1123,7 +1458,7 @@
           }
           const effect = matchOcrLine(line, role);
           if (effect) {
-            matched.push({ effect, text: line });
+            matched.push({ effect, text: line, lineIndex });
             const currentIndex = matched.length - 1;
             const containsAllyEnhancement = /\bally\s+(?:attack|atk\.?)(?:\s+power)?\s+enhancement\b/.test(normalizedLine);
             pairedAllyEnhancementIndex = effect.effect.includes(" + Ally Attack Power Enhancement increase")
@@ -1141,6 +1476,12 @@
         return { role, matched, unmatched };
       });
 
+      latestScreenshotLines = [...new Map(results.flatMap(({ matched }) => matched.map(({ effect, text, lineIndex }) => {
+        const quality = detectRollQuality(effect, text);
+        return [lineIndex, { effect: effect.effect, quality }];
+      }))).values()];
+      latestScreenshotUnmatched = [...new Set(results.flatMap(({ unmatched }) => unmatched))];
+      hasScreenshotScan = true;
       document.getElementById("ocr-text").textContent = text.trim() || "No text recognized.";
       document.getElementById("ocr-readout").hidden = false;
       update();
@@ -1157,6 +1498,7 @@
         unmatchedList.append(item);
       }));
       unmatchedList.hidden = results.every(({ unmatched }) => unmatched.length === 0);
+      renderBraceletComparison();
     }
 
     async function scanScreenshot(file) {
@@ -1215,6 +1557,21 @@
         switchRole(role);
         document.getElementById(`${role}-tab`).focus();
       }
+    });
+    document.getElementById("roster-tabs").addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+        return;
+      }
+      const tabs = [...document.querySelectorAll("#roster-tabs button:not(:disabled)")];
+      const currentIndex = tabs.indexOf(event.target);
+      if (currentIndex < 0 || tabs.length === 0) {
+        return;
+      }
+      event.preventDefault();
+      const offset = event.key === "ArrowRight" ? 1 : -1;
+      const next = tabs[(currentIndex + offset + tabs.length) % tabs.length];
+      next.focus();
+      next.click();
     });
     document.getElementById("add-line").addEventListener("click", () => addLine());
     document.getElementById("clear-lines").addEventListener("click", () => {
